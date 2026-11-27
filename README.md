@@ -1,4 +1,4 @@
-# Football Player Glass Card 1.2.0
+# Football Player Glass Card 1.2.2
 
 Liquid-Glass Lovelace Card für Elias Huth (Sportfreunde Siegen), Saison 2026/27.
 Die Zählweise umfasst Liga, Pokal, Freundschafts- und Testspiele.
@@ -50,3 +50,8 @@ MIT License.
 ## Mitgeliefertes Spielerfoto
 
 Das Spielerfoto ist im Paket unter `www/players/elias-huth.jpg` enthalten. Kopiere diesen Ordner nach `/config/www/players/` in Home Assistant. In der Card ist `photo: /local/players/elias-huth.jpg` einzutragen.
+
+
+## Version 1.2.2 – Stabilität
+
+Die Card baut ihr HTML nur einmal auf und aktualisiert danach ausschließlich die Werte. Dadurch wird das Foto nicht bei jedem Home-Assistant-Update neu geladen. Nicht vorhandene Sensor-Entitäten werden im Statusbereich mit ihrer Entity-ID angezeigt.
