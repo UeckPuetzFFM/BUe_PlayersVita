@@ -12,6 +12,8 @@ class FootballPlayerGlassCard extends HTMLElement {
       scorer_entity: "sensor.football_player_scorerpunkte_mindestens",
       matches_entity: "sensor.football_player_einsatze_alle_spiele",
       minutes_entity: "sensor.football_player_spielminuten_alle_spiele",
+      yellow_cards_entity: "sensor.football_player_gelbe_karten_alle_spiele",
+      red_cards_entity: "sensor.football_player_rote_karten_alle_spiele",
       photo: "", ...config,
     };
     this._built = false;
@@ -71,6 +73,8 @@ class FootballPlayerGlassCard extends HTMLElement {
               <div class="stat"><div class="label">🅰 VORLAGEN*</div><div class="num" data-value="assists">–</div></div>
               <div class="stat"><div class="label">EINSÄTZE</div><div class="num" data-value="matches">–</div></div>
               <div class="stat"><div class="label">SCORERPUNKTE*</div><div class="num" data-value="scorer">–</div></div>
+              <div class="stat"><div class="label">🟨 GELBE KARTEN</div><div class="num" data-value="yellow_cards">–</div></div>
+              <div class="stat"><div class="label">🟥 ROTE KARTEN</div><div class="num" data-value="red_cards">–</div></div>
             </div>
           </div>
         </div>
@@ -86,7 +90,9 @@ class FootballPlayerGlassCard extends HTMLElement {
     const mapping = {
       goals: c.goals_entity, assists: c.assists_entity,
       scorer: c.scorer_entity, matches: c.matches_entity,
-      minutes: c.minutes_entity
+      minutes: c.minutes_entity,
+      yellow_cards: c.yellow_cards_entity,
+      red_cards: c.red_cards_entity
     };
     let missing = [];
     for (const [key, entityId] of Object.entries(mapping)) {
