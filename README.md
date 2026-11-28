@@ -92,3 +92,7 @@ Der aktuelle Marktwert kann über `market_value_entity` eingebunden und im visue
 
 
 Version 1.9.2: Market-value modal prefers dated market_value_history supplied by the integration, groups observations monthly, and falls back to Home Assistant recorder history.
+
+
+## Version 1.9.3 – lokale Vereinsfotos
+Die Card verwendet die vom Anwender angegebenen lokalen `/local/players/...`-Pfade für die Vereinsauswahl. Die Bilddateien müssen unter `/config/www/players/` liegen. Für Vereine ohne zugeordnetes Bild wird weiterhin das konfigurierte Standardfoto bzw. der Platzhalter angezeigt.

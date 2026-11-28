@@ -48,11 +48,19 @@ class FootballPlayerGlassCard extends HTMLElement {
       market_value_entity: "sensor.marktwert",
       show_market_value: true,
       photo: "",
-      // Direct image sources found on the respective publishers' pages.
-      // If no verified portrait is available, the card falls back to config.photo.
+      // Lokale Originalfotos aus /config/www/players/ (im Frontend unter /local/players/ erreichbar).
       club_photos: {
-        "Sportfreunde Siegen": "https://images.ebcdn.de/club-1374/ArticleTeaser_109516.jpg?format=webp&height=1600&mode=crop&v=1&width=2560",
-        "Vitesse Arnheim": "https://images.gelderlander.nl/ZmU0ZmE5MDY5YTRjNDc3ZGVmNDYvZGlvLzI2NDMxOTY5My9maXQtd2lkdGgvODAw/vitesse-aanvaller-elias-huth-op-archiefbeeld-in-actie-tegen-roda-jc"
+        "Sportfreunde Siegen": "/local/players/Siegen.jpg",
+        "Vitesse Arnheim": "/local/players/Vitesse.jpeg",
+        "SSV Jahn Regensburg": "/local/players/Regensburg.jpeg",
+        "FSV Zwickau": "/local/players/Zwickau.jpeg",
+        "FC Rot-Weiß Erfurt": "/local/players/Erfurt.jpeg",
+        "Hannover 96 U19": "/local/players/Hannover.jpg",
+        "Hannover 96 II": "/local/players/Hannover.jpeg",
+        "1. FC Kaiserslautern": "/local/players/Kaiserslautern.jpeg",
+        "1. FC Kaiserslautern II": "/local/players/Kaiserslautern.jpeg",
+        "Hallescher FC": "/local/players/Halle.jpeg",
+        "FC Erzgebirge Aue": "/local/players/Aue.jpeg"
       }, ...config,
     };
     this._built = false;
