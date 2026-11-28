@@ -1,4 +1,4 @@
-/* Football Player Glass Card 1.7.0 – Konfigurationsdialog und optionale Statistiken */
+/* Football Player Glass Card 1.7.2 – Konfigurationsdialog und optionale Statistiken */
 class FootballPlayerGlassCard extends HTMLElement {
   static getConfigElement() {
     return document.createElement("football-player-glass-card-editor");
@@ -209,7 +209,11 @@ class FootballPlayerGlassCard extends HTMLElement {
         clubSelect.dataset.signature = signature;
       }
       if (!clubOptions.some(x=>x.club===this._selectedClub)) this._selectedClub = clubOptions.find(x=>x.club===c.club)?.club || clubOptions[0].club;
-      clubSelect.value = this._selectedClub;
+      // Do not assign the value on every Home Assistant state update.
+      // Reassigning an unchanged native select can dismiss its open popup.
+      if (clubSelect.value !== this._selectedClub) {
+        clubSelect.value = this._selectedClub;
+      }
     }
     const selectedRows = records.filter(r=>r.club===this._selectedClub);
     const seasons = [...new Set(selectedRows.map(r=>r.season))].sort();
@@ -220,7 +224,9 @@ class FootballPlayerGlassCard extends HTMLElement {
         seasonSelect.dataset.signature = signature;
       }
       if (this._selectedSeason !== "all" && !seasons.includes(this._selectedSeason)) this._selectedSeason="all";
-      seasonSelect.value = this._selectedSeason;
+      if (seasonSelect.value !== this._selectedSeason) {
+        seasonSelect.value = this._selectedSeason;
+      }
     }
     let rows = this._selectedSeason === "all" ? selectedRows : selectedRows.filter(r=>r.season===this._selectedSeason);
     const sum = key => rows.length ? rows.reduce((a,r)=>a+(Number(r[key])||0),0) : null;

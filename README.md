@@ -56,3 +56,7 @@ muss für diese reine Frontend-Erweiterung nicht aktualisiert werden.
 
 ### Version 1.7.1
 Fehlende oder nicht verfügbare Statistikwerte werden in den Zahlenfeldern als Gedankenstrich (–) angezeigt, nicht als leerer Wert oder „Keine Daten“. Ein fehlender Wert wird weiterhin nicht mit 0 gleichgesetzt.
+
+
+### Version 1.7.2
+- Fehlerbehebung: Vereins- und Saison-Dropdowns behalten ihre Bedienbarkeit; unveränderte Auswahlwerte werden bei Home-Assistant-Updates nicht erneut gesetzt.
