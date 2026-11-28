@@ -1,4 +1,4 @@
-/* Football Player Glass Card 1.8.0 – Marktwert optional einblendbar */
+/* Football Player Glass Card 2.0.0 – MVP Score integriert */
 class FootballPlayerGlassCard extends HTMLElement {
   static getConfigElement() {
     return document.createElement("football-player-glass-card-editor");
@@ -18,7 +18,9 @@ class FootballPlayerGlassCard extends HTMLElement {
       show_red_cards: true,
       show_minutes: true,
       market_value_entity: "sensor.marktwert",
-      show_market_value: true
+      show_market_value: true,
+      mvp_entity: "",
+      show_mvp_score: true
     };
   }
   setConfig(config) {
@@ -47,6 +49,8 @@ class FootballPlayerGlassCard extends HTMLElement {
       show_minutes: true,
       market_value_entity: "sensor.marktwert",
       show_market_value: true,
+      mvp_entity: "",
+      show_mvp_score: true,
       photo: "",
       // Lokale Originalfotos aus /config/www/players/ (im Frontend unter /local/players/ erreichbar).
       club_photos: {
@@ -110,6 +114,11 @@ class FootballPlayerGlassCard extends HTMLElement {
       .num{margin-top:3px;font-size:25px;line-height:1.05;font-weight:780;font-variant-numeric:tabular-nums;white-space:nowrap}
       .selectors{display:flex;gap:8px;margin:12px 0 2px;flex-wrap:wrap}
       .selectors select{min-width:0;flex:1;padding:8px 10px;border-radius:11px;color:var(--primary-text-color);background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);font:inherit;font-size:12px;}
+      .mvp-wrap{display:flex;align-items:center;gap:14px;margin:12px 0 4px;padding:12px;border-radius:16px;background:linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.12)}
+      .mvp-wrap[hidden]{display:none!important}.mvp-ring{width:92px;height:92px;flex:0 0 92px;display:block;filter:drop-shadow(0 3px 8px rgba(30,170,75,.16))}
+      .mvp-track{fill:none;stroke:rgba(127,140,150,.22);stroke-width:8}.mvp-progress{fill:none;stroke:#39b94d;stroke-width:8;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .8s ease,stroke .5s ease}
+      .mvp-number{font-size:27px;font-weight:780;fill:var(--primary-text-color);text-anchor:middle}.mvp-caption{font-size:11px;fill:var(--secondary-text-color);text-anchor:middle;letter-spacing:.4px}
+      .mvp-copy{min-width:0;display:flex;flex-direction:column;gap:4px}.mvp-title{font-size:13px;font-weight:750}.mvp-description{font-size:11px;line-height:1.4;opacity:.72}.mvp-meta{font-size:10px;opacity:.5}
       .market-value{cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}.market-value:focus-visible{outline:2px solid var(--primary-color);outline-offset:3px;border-radius:4px}
       .mv-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
       .mv-panel{width:min(720px,100%);max-height:88vh;overflow:auto;border-radius:24px;padding:20px;color:var(--primary-text-color);background:var(--card-background-color,rgba(35,35,35,.96));border:1px solid var(--divider-color,rgba(255,255,255,.2));box-shadow:0 20px 70px rgba(0,0,0,.4);backdrop-filter:blur(22px)}
@@ -140,6 +149,14 @@ class FootballPlayerGlassCard extends HTMLElement {
             </div>
           </div>
         </div>
+        <section class="mvp-wrap" data-stat="mvp_score" hidden aria-label="MVP Score">
+          <svg class="mvp-ring" viewBox="0 0 100 100" role="img" aria-label="MVP Score">
+            <circle class="mvp-track" cx="50" cy="50" r="42"></circle>
+            <circle class="mvp-progress" data-value="mvp-ring" cx="50" cy="50" r="42" stroke-dasharray="263.89" stroke-dashoffset="263.89"></circle>
+            <text class="mvp-number" data-value="mvp-number" x="50" y="48">–</text><text class="mvp-caption" x="50" y="65">MVP</text>
+          </svg>
+          <div class="mvp-copy"><div class="mvp-title">Wertvollster Spieler</div><div class="mvp-description" data-value="mvp-description">Teamwertung auf Basis der Leistungsdaten</div><div class="mvp-meta" data-value="mvp-meta">MVP Score · keine Daten</div></div>
+        </section>
         <div class="selectors"><select data-select="club" aria-label="Verein auswählen"></select><select data-select="season" aria-label="Saison auswählen"></select></div>
         <div class="foot"><span data-stat="minutes">Spielminuten: <strong data-value="minutes">–</strong></span><span data-stat="market_value" class="market-value" role="button" tabindex="0" aria-label="Marktwertverlauf öffnen" title="Klicken, um den Marktwertverlauf zu öffnen">Marktwert: <strong data-value="market_value">–</strong></span><span data-value="coverage">Karrieredaten</span></div>
         <div class="note" data-value="note">Assists werden quellenübergreifend geprüft.</div>
@@ -275,7 +292,8 @@ class FootballPlayerGlassCard extends HTMLElement {
       yellow_red_cards: "show_yellow_red_cards",
       red_cards: "show_red_cards",
       minutes: "show_minutes",
-      market_value: "show_market_value"
+      market_value: "show_market_value",
+      mvp_score: "show_mvp_score"
     };
     for (const [stat, option] of Object.entries(visibility)) {
       const node = this.querySelector(`[data-stat="${stat}"]`);
@@ -338,6 +356,26 @@ class FootballPlayerGlassCard extends HTMLElement {
               : new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }).format(numericMarket) + " €")
         : (marketEntity.attrs?.market_value_display || rawMarket);
       marketNode.textContent = displayMarket === "" ? "–" : displayMarket;
+    }
+    const mvpSection = this.querySelector('[data-stat="mvp_score"]');
+    const mvpEntityId = c.mvp_entity || "";
+    const mvpEntity = mvpEntityId ? this._entityValue(mvpEntityId) : { missing: true, value: "–", attrs: {} };
+    const mvpRaw = Number(mvpEntity.value);
+    const mvpValid = !!mvpEntityId && !mvpEntity.missing && !["unknown", "unavailable", "Entität fehlt", ""].includes(String(mvpEntity.value)) && Number.isFinite(mvpRaw);
+    if (mvpSection) {
+      mvpSection.hidden = c.show_mvp_score === false || !mvpValid;
+      if (mvpValid) {
+        const score = Math.max(0, Math.min(100, mvpRaw));
+        const circumference = 2 * Math.PI * 42;
+        const ring = this.querySelector('[data-value="mvp-ring"]');
+        const number = this.querySelector('[data-value="mvp-number"]');
+        const description = this.querySelector('[data-value="mvp-description"]');
+        const meta = this.querySelector('[data-value="mvp-meta"]');
+        if (ring) { ring.style.strokeDasharray = String(circumference); ring.style.strokeDashoffset = String(circumference * (1 - score / 100)); ring.style.stroke = score >= 75 ? "#39b94d" : score >= 45 ? "#f0a52b" : "#e05b55"; }
+        if (number) number.textContent = `${Math.round(score)}`;
+        if (description) description.textContent = mvpEntity.attrs?.description || `${c.name} erreicht einen MVP-Wert von ${Math.round(score)} %.`;
+        if (meta) { const updated = mvpEntity.attrs?.last_updated || mvpEntity.attrs?.updated_at || mvpEntity.attrs?.stand; const sourceName = mvpEntity.attrs?.source || mvpEntity.attrs?.attribution || "MVP-Datenquelle"; meta.textContent = updated ? `${sourceName} · Stand: ${String(updated)}` : sourceName; }
+      }
     }
     const clubs = attrs.career_clubs || [];
     const records = attrs.career_records || [];
@@ -447,6 +485,7 @@ class FootballPlayerGlassCardEditor extends HTMLElement {
       { name: "yellow_red_cards_entity", label: "Gelb-Rote Karten – Entität", selector: { entity: {} } },
       { name: "red_cards_entity", label: "Rote Karten – Entität", selector: { entity: {} } },
       { name: "market_value_entity", label: "Marktwert – Entität", selector: { entity: {} } },
+      { name: "mvp_entity", label: "MVP Score – Entität (0–100)", selector: { entity: {} } },
       { name: "show_goals", label: "Tore anzeigen", selector: { boolean: {} } },
       { name: "show_assists", label: "Vorlagen anzeigen", selector: { boolean: {} } },
       { name: "show_matches", label: "Einsätze anzeigen", selector: { boolean: {} } },
@@ -455,7 +494,8 @@ class FootballPlayerGlassCardEditor extends HTMLElement {
       { name: "show_yellow_red_cards", label: "Gelb-Rote Karten anzeigen", selector: { boolean: {} } },
       { name: "show_red_cards", label: "Rote Karten anzeigen", selector: { boolean: {} } },
       { name: "show_minutes", label: "Spielminuten anzeigen", selector: { boolean: {} } },
-      { name: "show_market_value", label: "Marktwert anzeigen", selector: { boolean: {} } }
+      { name: "show_market_value", label: "Marktwert anzeigen", selector: { boolean: {} } },
+      { name: "show_mvp_score", label: "MVP Score anzeigen", selector: { boolean: {} } }
     ];
   }
 }

@@ -96,3 +96,17 @@ Version 1.9.2: Market-value modal prefers dated market_value_history supplied by
 
 ## Version 1.9.3 – lokale Vereinsfotos
 Die Card verwendet die vom Anwender angegebenen lokalen `/local/players/...`-Pfade für die Vereinsauswahl. Die Bilddateien müssen unter `/config/www/players/` liegen. Für Vereine ohne zugeordnetes Bild wird weiterhin das konfigurierte Standardfoto bzw. der Platzhalter angezeigt.
+
+
+## MVP Score (optional)
+
+Der MVP Score wird als kreisförmiger Ring mit Wert von 0 bis 100 angezeigt. Die Karte berechnet den Score **nicht selbst** und erfindet keine Werte. Weise im visuellen Editor eine Sensor-Entität zu, die den originalen MVP-Wert liefert (z. B. aus einer eigenen Integration oder einem Template-Sensor).
+
+Beispiel:
+
+```yaml
+mvp_entity: sensor.elias_huth_mvp_score
+show_mvp_score: true
+```
+
+Der Sensorzustand muss eine Zahl zwischen 0 und 100 enthalten. Optionale Attribute `source`, `updated_at` oder `last_updated` werden als Quellen-/Standhinweis angezeigt. Ohne konfigurierte oder verfügbare MVP-Entität bleibt der MVP-Bereich ausgeblendet.
