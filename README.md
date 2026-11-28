@@ -1,58 +1,42 @@
-# Football Player Glass Card 1.3.0
+# Football Player Glass Card 1.6.0
 
-Liquid-Glass Lovelace Card für Elias Huth (Sportfreunde Siegen), Saison 2026/27.
-Die Zählweise umfasst Liga, Pokal, Freundschafts- und Testspiele.
+Liquid-Glass-Spielerkarte mit Vereins- und Saisonauswahl sowie wechselndem Spielerfoto je Verein.
 
-## Voraussetzung
-Installiere zuerst die Integration:
-https://github.com/YOUR_GITHUB_USERNAME/ha-football-player-stats
+## Vereinsfotos
 
-## HACS-Installation
-1. HACS → Frontend/Dashboards → ⋮ → Benutzerdefinierte Repositories.
-2. Repository-URL eintragen, Kategorie **Dashboard** wählen.
-3. Installieren und Browser/App neu laden.
-4. Dashboard bearbeiten → Karte hinzufügen → Manuell.
+Die Karte kann für jeden Vereinsnamen ein eigenes echtes Spielerfoto anzeigen. Lege die Fotos in Home Assistant unter `/config/www/players/` ab und ergänze die Konfiguration beispielsweise so:
 
-## YAML
 ```yaml
-type: custom:football-player-glass-card
-name: Elias Huth
-club: Sportfreunde Siegen
-competition: Alle Saisonspiele
-season: 2026/27
-goals_entity: sensor.football_player_tore_alle_spiele
-assists_entity: sensor.football_player_assists_mindestens
-scorer_entity: sensor.football_player_scorerpunkte_mindestens
-matches_entity: sensor.football_player_einsatze_alle_spiele
-minutes_entity: sensor.football_player_spielminuten_alle_spiele\nyellow_cards_entity: sensor.football_player_gelbe_karten_alle_spiele\nred_cards_entity: sensor.football_player_rote_karten_alle_spiele
 photo: /local/players/elias-huth.jpg
+club_photos:
+  Sportfreunde Siegen: /local/players/elias-huth-siegen.jpg
+  Vitesse Arnheim: /local/players/elias-huth-vitesse.jpg
+  SSV Jahn Regensburg: /local/players/elias-huth-regensburg.jpg
+  FSV Zwickau: /local/players/elias-huth-zwickau.jpg
+  FC Rot-Weiß Erfurt: /local/players/elias-huth-erfurt.jpg
+  Hannover 96 U19: /local/players/elias-huth-hannover-u19.jpg
+  Hannover 96 II: /local/players/elias-huth-hannover-ii.jpg
+  1. FC Kaiserslautern: /local/players/elias-huth-kaiserslautern.jpg
+  Hallescher FC: /local/players/elias-huth-halle.jpg
+  Erzgebirge Aue: /local/players/elias-huth-aue.jpg
 ```
-Passe Entity-IDs an, falls Home Assistant Suffixe vergeben hat.
 
-## Spielerfoto
-Lege ein rechtmäßig verwendbares Spielerfoto unter folgendem Pfad ab:
+Die Schlüssel müssen exakt den Vereinsnamen aus `career_clubs` entsprechen. Für Vereine ohne eigenes Foto wird `photo` als Fallback verwendet. Wenn auch dieses fehlt, erscheint ein Fußball-Platzhalter. Die Karte erzeugt keine künstlichen Trikots und lädt keine Fotos ohne explizite Konfiguration nach.
 
-`/config/www/players/elias-huth.jpg`
+## Installation
 
-Der Pfad in der Card lautet dann `photo: /local/players/elias-huth.jpg`.
-Den Ordner `players` bei Bedarf unter `www` anlegen. Ohne Foto zeigt die Card
-ein neutrales Fußball-Symbol. Das Foto wird links angezeigt; Name, Verein und
-die vier Leistungswerte stehen kompakt rechts daneben.
+1. `football-player-glass-card.js` in den bestehenden Lovelace-Ressourcenordner kopieren und überschreiben.
+2. Browser-Cache leeren bzw. Dashboard neu laden.
+3. `club_photos` in der Kartenkonfiguration ergänzen.
 
-## Assists
-Die Karte kennzeichnet Assists als Mindestwert, solange keine vollständige
-und unabhängige Statistik über Liga, Pokal und Testspiele verfügbar ist.
-Daten unterschiedlicher Quellen werden nicht addiert, da sie sich überschneiden.
-
-MIT License.
+Die Datenintegration bleibt unverändert. Die Vereins-/Saisonauswahl liest die Karriereattribute der konfigurierten Statistik-Entität.
 
 
-## Mitgeliefertes Spielerfoto
+## Originaltrikot-Fotos
 
-Das Spielerfoto ist im Paket unter `www/players/elias-huth.jpg` enthalten. Kopiere diesen Ordner nach `/config/www/players/` in Home Assistant. In der Card ist `photo: /local/players/elias-huth.jpg` einzutragen.
+Die Card wechselt das Spielerfoto automatisch für Vereine, für die eine konkrete Bildquelle hinterlegt ist:
 
+- Sportfreunde Siegen: offizieller Vereins-Beitragsbild-Link zum Wechsel von Elias Huth (21.07.2026): https://www.sportfreunde-siegen.de/artikel/109516/schur-elias-huth
+- Vitesse Arnheim: redaktionelles Archivfoto von Elias Huth im Vitesse-Trikot bei De Gelderlander: https://www.gelderlander.nl/vitesse/wie-moet-er-in-de-spits-bij-vitesse-stem-mee-in-onze-poll-basiself-ongewijzigd~a976c01f/
 
-## Version 1.3.0 – Stabilität
-
-Die Card baut ihr HTML nur einmal auf und aktualisiert danach ausschließlich die Werte. Dadurch wird das Foto nicht bei jedem Home-Assistant-Update neu geladen. Nicht vorhandene Sensor-Entitäten werden im Statusbereich mit ihrer Entity-ID angezeigt.
-\n\n## Kartenstatistik\nDie Card zeigt zusätzlich gelbe und rote Karten. Die Sensoren werden von Version 1.2.0 der Football Player Stats-Integration bereitgestellt.\n
+Für andere Vereine ist in dieser Ausgabe noch kein ausreichend verifizierter, direkt einbindbarer Bildlink hinterlegt. In diesem Fall verwendet die Card das allgemeine Spielerfoto aus `photo`. Die Bilddateien werden nicht in diesem ZIP gespiegelt; die Card lädt die beiden Bilder direkt von ihren Publishern. Bitte beachte deren Nutzungs- und Hotlink-Regeln.

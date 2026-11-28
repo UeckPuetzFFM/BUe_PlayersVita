@@ -1,4 +1,4 @@
-/* Football Player Glass Card 1.2.2 */
+/* Football Player Glass Card 1.5.0 – Vereins-, Saison- und Trikotfotoauswahl */
 class FootballPlayerGlassCard extends HTMLElement {
   setConfig(config) {
     if (!config.goals_entity || !config.assists_entity) {
@@ -14,7 +14,15 @@ class FootballPlayerGlassCard extends HTMLElement {
       minutes_entity: "sensor.football_player_spielminuten_alle_spiele",
       yellow_cards_entity: "sensor.football_player_gelbe_karten_alle_spiele",
       red_cards_entity: "sensor.football_player_rote_karten_alle_spiele",
-      photo: "", ...config,
+      yellow_red_cards_entity: "sensor.football_player_gelb_rote_karten_alle_spiele",
+      stats_entity: config.goals_entity,
+      photo: "",
+      // Direct image sources found on the respective publishers' pages.
+      // If no verified portrait is available, the card falls back to config.photo.
+      club_photos: {
+        "Sportfreunde Siegen": "https://images.ebcdn.de/club-1374/ArticleTeaser_109516.jpg?format=webp&height=1600&mode=crop&v=1&width=2560",
+        "Vitesse Arnheim": "https://images.gelderlander.nl/ZmU0ZmE5MDY5YTRjNDc3ZGVmNDYvZGlvLzI2NDMxOTY5My9maXQtd2lkdGgvODAw/vitesse-aanvaller-elias-huth-op-archiefbeeld-in-actie-tegen-roda-jc"
+      }, ...config,
     };
     this._built = false;
   }
@@ -52,20 +60,27 @@ class FootballPlayerGlassCard extends HTMLElement {
       .profile{display:flex;align-items:stretch;gap:14px;margin:14px 0 10px;min-width:0}
       .photo,.placeholder{width:112px;height:142px;flex:0 0 112px;object-fit:cover;object-position:center top;border-radius:16px;background:rgba(255,255,255,.1)}
       .placeholder{display:grid;place-items:center;font-size:38px}
+      .portrait{width:112px;height:142px;flex:0 0 112px;overflow:hidden;border-radius:16px;background:rgba(255,255,255,.1)}
+      .portrait .photo{display:block;width:100%;height:100%;object-fit:cover;object-position:center top}
+      .portrait .placeholder{width:100%;height:100%}
       .details{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:9px}
       .name{font-size:21px;font-weight:760;line-height:1.12}.club{margin-top:4px;opacity:.72;font-size:12px}
       .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
       .stat{min-width:0;padding:7px 8px;border-radius:12px;background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.085)}
       .label{font-size:9px;line-height:1.25;letter-spacing:.45px;opacity:.7}
       .num{margin-top:3px;font-size:25px;line-height:1.05;font-weight:780;font-variant-numeric:tabular-nums;white-space:nowrap}
+      .selectors{display:flex;gap:8px;margin:12px 0 2px;flex-wrap:wrap}
+      .selectors select{min-width:0;flex:1;padding:8px 10px;border-radius:11px;color:var(--primary-text-color);background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);font:inherit;font-size:12px;}
       .foot{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:11px;opacity:.72}
       .note{font-size:10px;line-height:1.4;opacity:.62;margin-top:8px}
       .source{font-size:10px;opacity:.48;margin-top:8px}
-      @media(max-width:360px){.fp{padding:12px}.profile{gap:9px}.photo,.placeholder{width:88px;height:124px;flex-basis:88px}.name{font-size:18px}.num{font-size:22px}.stats{gap:6px}.stat{padding:6px}}
+      @media(max-width:360px){.fp{padding:12px}.profile{gap:9px}.portrait{width:88px;height:124px;flex-basis:88px}.portrait .photo,.portrait .placeholder{width:100%;height:100%}.name{font-size:18px}.num{font-size:22px}.stats{gap:6px}.stat{padding:6px}}
       </style><div class="fp">
-        <div class="top"><span class="pill">${this._safe(c.competition)}</span><span>SAISON ${this._safe(c.season)}</span></div>
+        <div class="top"><span class="pill">${this._safe(c.competition)}</span><span data-value="season-label">SAISON ${this._safe(c.season)}</span></div>
         <div class="profile">
-          ${c.photo ? `<img class="photo" src="${this._safe(c.photo)}" alt="${this._safe(c.name)}" loading="lazy">` : `<div class="placeholder" aria-label="Kein Spielerfoto hinterlegt">⚽</div>`}
+          <div class="portrait" data-value="portrait">
+            ${c.photo ? `<img class="photo" data-value="player-photo" src="${this._safe(c.photo)}" alt="${this._safe(c.name)} im Vereinstrikot" loading="lazy">` : `<div class="placeholder" data-value="photo-placeholder" aria-label="Kein Spielerfoto hinterlegt">⚽</div>`}
+          </div>
           <div class="details">
             <div><div class="name">${this._safe(c.name)}</div><div class="club">${this._safe(c.club)}</div></div>
             <div class="stats">
@@ -74,42 +89,128 @@ class FootballPlayerGlassCard extends HTMLElement {
               <div class="stat"><div class="label">EINSÄTZE</div><div class="num" data-value="matches">–</div></div>
               <div class="stat"><div class="label">SCORERPUNKTE*</div><div class="num" data-value="scorer">–</div></div>
               <div class="stat"><div class="label">🟨 GELBE KARTEN</div><div class="num" data-value="yellow_cards">–</div></div>
+              <div class="stat"><div class="label">🟨🟥 GELB-ROTE KARTEN</div><div class="num" data-value="yellow_red_cards">–</div></div>
               <div class="stat"><div class="label">🟥 ROTE KARTEN</div><div class="num" data-value="red_cards">–</div></div>
             </div>
           </div>
         </div>
-        <div class="foot"><span>Spielminuten: <strong data-value="minutes">–</strong></span><span>* mindestens</span></div>
+        <div class="selectors"><select data-select="club" aria-label="Verein auswählen"></select><select data-select="season" aria-label="Saison auswählen"></select></div>
+        <div class="foot"><span>Spielminuten: <strong data-value="minutes">–</strong></span><span data-value="coverage">Karrieredaten</span></div>
         <div class="note" data-value="note">Assists werden quellenübergreifend geprüft.</div>
         <div class="source" data-value="source">Daten werden geladen</div>
       </div></ha-card>`;
     this._built = true;
+    this._selectedClub = c.club || "Sportfreunde Siegen";
+    this._selectedSeason = "all";
+    this.querySelector('[data-select="club"]').addEventListener("change", e => {
+      this._selectedClub = e.target.value; this._selectedSeason = "all"; this._updateValues();
+    });
+    this.querySelector('[data-select="season"]').addEventListener("change", e => {
+      this._selectedSeason = e.target.value; this._updateValues();
+    });
+  }
+  _updatePortrait() {
+    const c=this.config;
+    const portrait=this.querySelector('[data-value="portrait"]');
+    if (!portrait) return;
+    const clubPhotos=c.club_photos || {};
+    const selected=clubPhotos[this._selectedClub] || clubPhotos[this._selectedClub.toLowerCase()] || c.photo || "";
+    let img=portrait.querySelector("img");
+    let placeholder=portrait.querySelector('[data-value="photo-placeholder"]');
+    if (!selected) {
+      if (img) img.remove();
+      if (!placeholder) {
+        placeholder=document.createElement("div");
+        placeholder.className="placeholder";
+        placeholder.dataset.value="photo-placeholder";
+        placeholder.textContent="⚽";
+        placeholder.setAttribute("aria-label","Kein Originalfoto für diesen Verein hinterlegt");
+        portrait.appendChild(placeholder);
+      }
+      return;
+    }
+    if (!img) {
+      img=document.createElement("img");
+      img.className="photo";
+      img.dataset.value="player-photo";
+      img.loading="lazy";
+      portrait.appendChild(img);
+    }
+    if (placeholder) placeholder.remove();
+    if (img.getAttribute("src") !== selected) img.src=selected;
+    img.alt=`${c.name} im Originaltrikot von ${this._selectedClub}`;
+    img.onerror=()=>{
+      img.remove();
+      if (!portrait.querySelector('[data-value="photo-placeholder"]')) {
+        const ph=document.createElement("div"); ph.className="placeholder"; ph.dataset.value="photo-placeholder"; ph.textContent="⚽";
+        ph.setAttribute("aria-label",`Kein Foto für ${this._selectedClub} verfügbar`); portrait.appendChild(ph);
+      }
+    };
   }
   _updateValues() {
     if (!this._built || !this._hass) return;
     const c = this.config;
-    const mapping = {
-      goals: c.goals_entity, assists: c.assists_entity,
-      scorer: c.scorer_entity, matches: c.matches_entity,
-      minutes: c.minutes_entity,
-      yellow_cards: c.yellow_cards_entity,
-      red_cards: c.red_cards_entity
-    };
-    let missing = [];
-    for (const [key, entityId] of Object.entries(mapping)) {
-      const result = this._entityValue(entityId);
-      const node = this.querySelector(`[data-value="${key}"]`);
-      if (node) node.textContent = key === "minutes" && !result.missing && !["Lädt …","Nicht verfügbar"].includes(result.value) ? `${result.value}′` : result.value;
-      if (result.missing) missing.push(`${key}: ${entityId}`);
+    const statsEntity = this._entityValue(c.stats_entity || c.goals_entity);
+    const attrs = statsEntity.attrs || {};
+    const clubs = attrs.career_clubs || [];
+    const records = attrs.career_records || [];
+    const clubSelect = this.querySelector('[data-select="club"]');
+    const seasonSelect = this.querySelector('[data-select="season"]');
+    const clubOptions = clubs.length ? clubs : [{club:c.club || "Sportfreunde Siegen",level:"Aktueller Verein",data_available:false}];
+    if (clubSelect) {
+      const signature = JSON.stringify(clubOptions.map(x=>[x.club,x.level,x.data_available]));
+      if (clubSelect.dataset.signature !== signature) {
+        clubSelect.innerHTML = clubOptions.map(x=>`<option value="${this._safe(x.club)}">${this._safe(x.club)}${x.data_available ? "" : " · keine Detaildaten"}</option>`).join("");
+        clubSelect.dataset.signature = signature;
+      }
+      if (!clubOptions.some(x=>x.club===this._selectedClub)) this._selectedClub = clubOptions.find(x=>x.club===c.club)?.club || clubOptions[0].club;
+      clubSelect.value = this._selectedClub;
     }
-    const assist = this._entityValue(c.assists_entity);
-    const note = this.querySelector('[data-value="note"]');
-    if (note) note.textContent = assist.attrs.assists_coverage || "Assists werden quellenübergreifend geprüft.";
-    const goals = this._entityValue(c.goals_entity);
-    const source = this.querySelector('[data-value="source"]');
-    if (source) {
-      const updated = goals.attrs.last_updated;
-      const stamp = updated ? new Date(updated).toLocaleString("de-DE", {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) : "Noch kein Zeitstempel";
-      source.textContent = missing.length ? `Nicht gefundene Entitäten: ${missing.join(" · ")}` : `Letztes Update: ${stamp} · RWE-Portal + Assist-Rankings`;
+    const selectedRows = records.filter(r=>r.club===this._selectedClub);
+    const seasons = [...new Set(selectedRows.map(r=>r.season))].sort();
+    if (seasonSelect) {
+      const signature = JSON.stringify(seasons);
+      if (seasonSelect.dataset.signature !== signature) {
+        seasonSelect.innerHTML = `<option value="all">Alle Saisons</option>` + seasons.map(x=>`<option value="${this._safe(x)}">${this._safe(x)}</option>`).join("");
+        seasonSelect.dataset.signature = signature;
+      }
+      if (this._selectedSeason !== "all" && !seasons.includes(this._selectedSeason)) this._selectedSeason="all";
+      seasonSelect.value = this._selectedSeason;
+    }
+    let rows = this._selectedSeason === "all" ? selectedRows : selectedRows.filter(r=>r.season===this._selectedSeason);
+    const sum = key => rows.length ? rows.reduce((a,r)=>a+(Number(r[key])||0),0) : null;
+    const chosen = {
+      goals:sum("goals"), assists:sum("assists"), matches:sum("appearances"),
+      scorer:(sum("goals")===null || sum("assists")===null) ? null : sum("goals")+sum("assists"),
+      yellow_cards:sum("yellow_cards"), yellow_red_cards:sum("yellow_red_cards"),
+      red_cards:sum("red_cards"), minutes:sum("minutes")
+    };
+    const keys = ["goals","assists","matches","scorer","yellow_cards","yellow_red_cards","red_cards","minutes"];
+    for (const key of keys) {
+      const node=this.querySelector(`[data-value="${key}"]`);
+      if (node) node.textContent = chosen[key] === null ? "Keine Daten" : (key==="minutes" ? `${chosen[key]}′` : String(chosen[key]));
+    }
+    const clubMeta=clubOptions.find(x=>x.club===this._selectedClub);
+    const clubNode=this.querySelector(".club");
+    if (clubNode) clubNode.textContent=this._selectedClub + (clubMeta?.level ? ` · ${clubMeta.level}` : "");
+    this._updatePortrait();
+    const seasonLabel=this.querySelector('[data-value="season-label"]');
+    if (seasonLabel) seasonLabel.textContent = this._selectedSeason === "all" ? "ALLE SAISONS" : `SAISON ${this._selectedSeason}`;
+    const coverage=this.querySelector('[data-value="coverage"]');
+    if (coverage) coverage.textContent = rows.length ? `${rows.length} Saison${rows.length===1?"":"en"} · ${this._selectedSeason==="all"?"Gesamt":this._selectedSeason}` : "Keine verlässlichen Detaildaten verfügbar";
+    const note=this.querySelector('[data-value="note"]');
+    if (note) note.textContent = rows.length ? "Vereins- und Saisonwerte laut Karrieretabelle; fehlende Werte werden nicht als 0 gewertet." : "Für diese Station sind derzeit keine belastbaren Einzelstatistiken verfügbar.";
+    const source=this.querySelector('[data-value="source"]');
+    if (source) source.textContent = attrs.career_source ? `Datenquelle: ${attrs.career_source}` : "Karriere-Daten werden geladen";
+    // Keep the live current-season sensor display as a fallback only for the
+    // currently selected club when no career-history rows were returned.
+    if (!rows.length && this._selectedClub === (c.club || "Sportfreunde Siegen")) {
+      const fallback={goals:c.goals_entity,assists:c.assists_entity,matches:c.matches_entity,scorer:c.scorer_entity,
+        yellow_cards:c.yellow_cards_entity,yellow_red_cards:c.yellow_red_cards_entity,red_cards:c.red_cards_entity,minutes:c.minutes_entity};
+      for (const [key,id] of Object.entries(fallback)) {
+        const v=this._entityValue(id); const node=this.querySelector(`[data-value="${key}"]`);
+        if (node) node.textContent=v.missing?"–":v.value;
+      }
     }
   }
 }

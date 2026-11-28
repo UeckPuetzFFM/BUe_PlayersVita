@@ -1,1 +1,3 @@
-Liquid Glass Lovelace card for Elias Huth. Requires Football Player Stats integration.
+# Football Player Glass Card
+
+Version 1.5.0 – Vereins- und Saisonauswahl mit individuell konfigurierbaren Original-Spielerfotos pro Verein.

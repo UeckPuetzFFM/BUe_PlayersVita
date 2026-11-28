@@ -1,5 +1,6 @@
 {
   "name": "Football Player Glass Card",
+  "render_readme": true,
   "filename": "football-player-glass-card.js",
-  "homeassistant": "2025.1.0"
+  "homeassistant": "2024.6.0"
 }
