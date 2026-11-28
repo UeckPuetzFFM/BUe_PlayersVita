@@ -52,3 +52,7 @@ ein- und ausblenden. Die YAML-Konfiguration bleibt weiterhin unterstützt.
 
 Nach dem Ersetzen der JS-Datei den Browser-Cache aktualisieren. Die Integration
 muss für diese reine Frontend-Erweiterung nicht aktualisiert werden.
+
+
+### Version 1.7.1
+Fehlende oder nicht verfügbare Statistikwerte werden in den Zahlenfeldern als Gedankenstrich (–) angezeigt, nicht als leerer Wert oder „Keine Daten“. Ein fehlender Wert wird weiterhin nicht mit 0 gleichgesetzt.

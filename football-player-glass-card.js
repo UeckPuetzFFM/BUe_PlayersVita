@@ -233,7 +233,7 @@ class FootballPlayerGlassCard extends HTMLElement {
     const keys = ["goals","assists","matches","scorer","yellow_cards","yellow_red_cards","red_cards","minutes"];
     for (const key of keys) {
       const node=this.querySelector(`[data-value="${key}"]`);
-      if (node) node.textContent = chosen[key] === null ? "Keine Daten" : (key==="minutes" ? `${chosen[key]}′` : String(chosen[key]));
+      if (node) node.textContent = chosen[key] === null || chosen[key] === undefined || chosen[key] === "" ? "–" : (key==="minutes" ? `${chosen[key]}′` : String(chosen[key]));
     }
     const clubMeta=clubOptions.find(x=>x.club===this._selectedClub);
     const clubNode=this.querySelector(".club");
