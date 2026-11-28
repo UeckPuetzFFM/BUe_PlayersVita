@@ -40,3 +40,15 @@ Die Card wechselt das Spielerfoto automatisch für Vereine, für die eine konkre
 - Vitesse Arnheim: redaktionelles Archivfoto von Elias Huth im Vitesse-Trikot bei De Gelderlander: https://www.gelderlander.nl/vitesse/wie-moet-er-in-de-spits-bij-vitesse-stem-mee-in-onze-poll-basiself-ongewijzigd~a976c01f/
 
 Für andere Vereine ist in dieser Ausgabe noch kein ausreichend verifizierter, direkt einbindbarer Bildlink hinterlegt. In diesem Fall verwendet die Card das allgemeine Spielerfoto aus `photo`. Die Bilddateien werden nicht in diesem ZIP gespiegelt; die Card lädt die beiden Bilder direkt von ihren Publishern. Bitte beachte deren Nutzungs- und Hotlink-Regeln.
+
+
+## Version 1.7.0 – Konfigurationsdialog
+
+Die Karte besitzt jetzt einen Home-Assistant-Konfigurationseditor. Im visuellen Editor
+können Spielername, Standardverein, Foto, Saison, Sensor-Entitäten und die Sichtbarkeit
+der einzelnen Kennzahlen eingestellt werden. Tore, Vorlagen, Einsätze, Scorerpunkte,
+Gelbe Karten, Gelb-Rote Karten, Rote Karten und Spielminuten lassen sich unabhängig
+ein- und ausblenden. Die YAML-Konfiguration bleibt weiterhin unterstützt.
+
+Nach dem Ersetzen der JS-Datei den Browser-Cache aktualisieren. Die Integration
+muss für diese reine Frontend-Erweiterung nicht aktualisiert werden.

@@ -1,5 +1,24 @@
-/* Football Player Glass Card 1.5.0 – Vereins-, Saison- und Trikotfotoauswahl */
+/* Football Player Glass Card 1.7.0 – Konfigurationsdialog und optionale Statistiken */
 class FootballPlayerGlassCard extends HTMLElement {
+  static getConfigElement() {
+    return document.createElement("football-player-glass-card-editor");
+  }
+  static getStubConfig() {
+    return {
+      name: "Elias Huth",
+      club: "Sportfreunde Siegen",
+      goals_entity: "sensor.football_player_tore_alle_spiele",
+      assists_entity: "sensor.football_player_assists_mindestens",
+      show_goals: true,
+      show_assists: true,
+      show_matches: true,
+      show_scorer: true,
+      show_yellow_cards: true,
+      show_yellow_red_cards: true,
+      show_red_cards: true,
+      show_minutes: true
+    };
+  }
   setConfig(config) {
     if (!config.goals_entity || !config.assists_entity) {
       throw new Error("Bitte goals_entity und assists_entity konfigurieren.");
@@ -16,6 +35,14 @@ class FootballPlayerGlassCard extends HTMLElement {
       red_cards_entity: "sensor.football_player_rote_karten_alle_spiele",
       yellow_red_cards_entity: "sensor.football_player_gelb_rote_karten_alle_spiele",
       stats_entity: config.goals_entity,
+      show_goals: true,
+      show_assists: true,
+      show_matches: true,
+      show_scorer: true,
+      show_yellow_cards: true,
+      show_yellow_red_cards: true,
+      show_red_cards: true,
+      show_minutes: true,
       photo: "",
       // Direct image sources found on the respective publishers' pages.
       // If no verified portrait is available, the card falls back to config.photo.
@@ -73,7 +100,7 @@ class FootballPlayerGlassCard extends HTMLElement {
       .selectors select{min-width:0;flex:1;padding:8px 10px;border-radius:11px;color:var(--primary-text-color);background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);font:inherit;font-size:12px;}
       .foot{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:11px;opacity:.72}
       .note{font-size:10px;line-height:1.4;opacity:.62;margin-top:8px}
-      .source{font-size:10px;opacity:.48;margin-top:8px}
+      .source{font-size:10px;opacity:.48;margin-top:8px}.stat[hidden],[data-stat][hidden]{display:none!important}
       @media(max-width:360px){.fp{padding:12px}.profile{gap:9px}.portrait{width:88px;height:124px;flex-basis:88px}.portrait .photo,.portrait .placeholder{width:100%;height:100%}.name{font-size:18px}.num{font-size:22px}.stats{gap:6px}.stat{padding:6px}}
       </style><div class="fp">
         <div class="top"><span class="pill">${this._safe(c.competition)}</span><span data-value="season-label">SAISON ${this._safe(c.season)}</span></div>
@@ -84,22 +111,23 @@ class FootballPlayerGlassCard extends HTMLElement {
           <div class="details">
             <div><div class="name">${this._safe(c.name)}</div><div class="club">${this._safe(c.club)}</div></div>
             <div class="stats">
-              <div class="stat"><div class="label">⚽ TORE</div><div class="num" data-value="goals">–</div></div>
-              <div class="stat"><div class="label">🅰 VORLAGEN*</div><div class="num" data-value="assists">–</div></div>
-              <div class="stat"><div class="label">EINSÄTZE</div><div class="num" data-value="matches">–</div></div>
-              <div class="stat"><div class="label">SCORERPUNKTE*</div><div class="num" data-value="scorer">–</div></div>
-              <div class="stat"><div class="label">🟨 GELBE KARTEN</div><div class="num" data-value="yellow_cards">–</div></div>
-              <div class="stat"><div class="label">🟨🟥 GELB-ROTE KARTEN</div><div class="num" data-value="yellow_red_cards">–</div></div>
-              <div class="stat"><div class="label">🟥 ROTE KARTEN</div><div class="num" data-value="red_cards">–</div></div>
+              <div class="stat" data-stat="goals"><div class="label">⚽ TORE</div><div class="num" data-value="goals">–</div></div>
+              <div class="stat" data-stat="assists"><div class="label">🅰 VORLAGEN*</div><div class="num" data-value="assists">–</div></div>
+              <div class="stat" data-stat="matches"><div class="label">EINSÄTZE</div><div class="num" data-value="matches">–</div></div>
+              <div class="stat" data-stat="scorer"><div class="label">SCORERPUNKTE*</div><div class="num" data-value="scorer">–</div></div>
+              <div class="stat" data-stat="yellow_cards"><div class="label">🟨 GELBE KARTEN</div><div class="num" data-value="yellow_cards">–</div></div>
+              <div class="stat" data-stat="yellow_red_cards"><div class="label">🟨🟥 GELB-ROTE KARTEN</div><div class="num" data-value="yellow_red_cards">–</div></div>
+              <div class="stat" data-stat="red_cards"><div class="label">🟥 ROTE KARTEN</div><div class="num" data-value="red_cards">–</div></div>
             </div>
           </div>
         </div>
         <div class="selectors"><select data-select="club" aria-label="Verein auswählen"></select><select data-select="season" aria-label="Saison auswählen"></select></div>
-        <div class="foot"><span>Spielminuten: <strong data-value="minutes">–</strong></span><span data-value="coverage">Karrieredaten</span></div>
+        <div class="foot"><span data-stat="minutes">Spielminuten: <strong data-value="minutes">–</strong></span><span data-value="coverage">Karrieredaten</span></div>
         <div class="note" data-value="note">Assists werden quellenübergreifend geprüft.</div>
         <div class="source" data-value="source">Daten werden geladen</div>
       </div></ha-card>`;
     this._built = true;
+    this._applyVisibility();
     this._selectedClub = c.club || "Sportfreunde Siegen";
     this._selectedSeason = "all";
     this.querySelector('[data-select="club"]').addEventListener("change", e => {
@@ -108,6 +136,23 @@ class FootballPlayerGlassCard extends HTMLElement {
     this.querySelector('[data-select="season"]').addEventListener("change", e => {
       this._selectedSeason = e.target.value; this._updateValues();
     });
+  }
+  _applyVisibility() {
+    if (!this.config) return;
+    const visibility = {
+      goals: "show_goals",
+      assists: "show_assists",
+      matches: "show_matches",
+      scorer: "show_scorer",
+      yellow_cards: "show_yellow_cards",
+      yellow_red_cards: "show_yellow_red_cards",
+      red_cards: "show_red_cards",
+      minutes: "show_minutes"
+    };
+    for (const [stat, option] of Object.entries(visibility)) {
+      const node = this.querySelector(`[data-stat="${stat}"]`);
+      if (node) node.hidden = this.config[option] === false;
+    }
   }
   _updatePortrait() {
     const c=this.config;
@@ -214,6 +259,60 @@ class FootballPlayerGlassCard extends HTMLElement {
     }
   }
 }
+
+class FootballPlayerGlassCardEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = { ...FootballPlayerGlassCard.getStubConfig(), ...config };
+    this._render();
+  }
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+  }
+  _render() {
+    if (!this._config || !this._hass) return;
+    if (!this._form) {
+      this.innerHTML = `<ha-form></ha-form>`;
+      this._form = this.querySelector("ha-form");
+      this._form.addEventListener("value-changed", (event) => {
+        const config = { ...this._config, ...event.detail.value };
+        this._config = config;
+        this.dispatchEvent(new CustomEvent("config-changed", {
+          detail: { config }, bubbles: true, composed: true
+        }));
+      });
+    }
+    this._form.hass = this._hass;
+    this._form.data = this._config;
+    this._form.schema = [
+      { name: "name", label: "Spielername", selector: { text: {} } },
+      { name: "club", label: "Standardverein", selector: { text: {} } },
+      { name: "photo", label: "Standardfoto (lokaler Pfad oder URL)", selector: { text: {} } },
+      { name: "competition", label: "Wettbewerbsbezeichnung", selector: { text: {} } },
+      { name: "season", label: "Standardsaison", selector: { text: {} } },
+      { name: "goals_entity", label: "Tore – Entität", selector: { entity: {} } },
+      { name: "assists_entity", label: "Vorlagen – Entität", selector: { entity: {} } },
+      { name: "matches_entity", label: "Einsätze – Entität", selector: { entity: {} } },
+      { name: "scorer_entity", label: "Scorerpunkte – Entität", selector: { entity: {} } },
+      { name: "minutes_entity", label: "Spielminuten – Entität", selector: { entity: {} } },
+      { name: "yellow_cards_entity", label: "Gelbe Karten – Entität", selector: { entity: {} } },
+      { name: "yellow_red_cards_entity", label: "Gelb-Rote Karten – Entität", selector: { entity: {} } },
+      { name: "red_cards_entity", label: "Rote Karten – Entität", selector: { entity: {} } },
+      { name: "show_goals", label: "Tore anzeigen", selector: { boolean: {} } },
+      { name: "show_assists", label: "Vorlagen anzeigen", selector: { boolean: {} } },
+      { name: "show_matches", label: "Einsätze anzeigen", selector: { boolean: {} } },
+      { name: "show_scorer", label: "Scorerpunkte anzeigen", selector: { boolean: {} } },
+      { name: "show_yellow_cards", label: "Gelbe Karten anzeigen", selector: { boolean: {} } },
+      { name: "show_yellow_red_cards", label: "Gelb-Rote Karten anzeigen", selector: { boolean: {} } },
+      { name: "show_red_cards", label: "Rote Karten anzeigen", selector: { boolean: {} } },
+      { name: "show_minutes", label: "Spielminuten anzeigen", selector: { boolean: {} } }
+    ];
+  }
+}
+if (!customElements.get("football-player-glass-card-editor")) {
+  customElements.define("football-player-glass-card-editor", FootballPlayerGlassCardEditor);
+}
+
 if (!customElements.get("football-player-glass-card")) {
   customElements.define("football-player-glass-card", FootballPlayerGlassCard);
 }
