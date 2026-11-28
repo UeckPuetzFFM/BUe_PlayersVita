@@ -89,3 +89,6 @@ Der aktuelle Marktwert kann über `market_value_entity` eingebunden und im visue
 - Werte ab 1.000 EUR werden kompakt als `300K €` angezeigt.
 - Werte ab 1.000.000 EUR werden als `1,5 Mio. €` angezeigt.
 - Der Sensorzustand bleibt numerisch, damit die Langzeitstatistik weiterhin funktioniert.
+
+
+Version 1.9.2: Market-value modal prefers dated market_value_history supplied by the integration, groups observations monthly, and falls back to Home Assistant recorder history.

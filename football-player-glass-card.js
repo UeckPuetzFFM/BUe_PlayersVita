@@ -190,21 +190,34 @@ class FootballPlayerGlassCard extends HTMLElement {
       Number.isFinite(currentValue) ? `${fmt.format(currentValue)} €` : "Kein aktueller Wert";
 
     try {
-      const history = await this._hass.callWS({
-        type: "history/history_during_period",
-        start_time: start.toISOString(),
-        end_time: now.toISOString(),
-        entity_ids: [entityId],
-        minimal_response: true,
-        significant_changes_only: false,
-        no_attributes: true
-      });
-      const rows = Array.isArray(history) ? (history[0] || []) : [];
+      let sourcePoints = [];
+      const embeddedHistory = currentEntity?.attributes?.market_value_history;
+      if (Array.isArray(embeddedHistory) && embeddedHistory.length) {
+        sourcePoints = embeddedHistory.map(item => ({
+          date: new Date(`${item.date}T12:00:00`),
+          value: Number(item.value)
+        }));
+      } else {
+        const history = await this._hass.callWS({
+          type: "history/history_during_period",
+          start_time: start.toISOString(),
+          end_time: now.toISOString(),
+          entity_ids: [entityId],
+          minimal_response: true,
+          significant_changes_only: false,
+          no_attributes: true
+        });
+        const rows = Array.isArray(history) ? (history[0] || []) : [];
+        sourcePoints = rows.map(row => ({
+          date: new Date(row.last_changed || row.last_updated),
+          value: Number(row.state)
+        }));
+      }
       const monthly = new Map();
-      for (const row of rows) {
-        const value = Number(row.state);
-        const date = new Date(row.last_changed || row.last_updated);
-        if (!Number.isFinite(value) || Number.isNaN(date.getTime())) continue;
+      for (const point of sourcePoints) {
+        const value = Number(point.value);
+        const date = point.date;
+        if (!Number.isFinite(value) || Number.isNaN(date.getTime()) || date < start) continue;
         const key = `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}`;
         const previous = monthly.get(key);
         if (!previous || date > previous.date) monthly.set(key, { date, value });
