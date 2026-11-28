@@ -1,4 +1,4 @@
-/* Football Player Glass Card 1.7.2 – Konfigurationsdialog und optionale Statistiken */
+/* Football Player Glass Card 1.8.0 – Marktwert optional einblendbar */
 class FootballPlayerGlassCard extends HTMLElement {
   static getConfigElement() {
     return document.createElement("football-player-glass-card-editor");
@@ -16,7 +16,9 @@ class FootballPlayerGlassCard extends HTMLElement {
       show_yellow_cards: true,
       show_yellow_red_cards: true,
       show_red_cards: true,
-      show_minutes: true
+      show_minutes: true,
+      market_value_entity: "sensor.football_player_marktwert",
+      show_market_value: true
     };
   }
   setConfig(config) {
@@ -43,6 +45,8 @@ class FootballPlayerGlassCard extends HTMLElement {
       show_yellow_red_cards: true,
       show_red_cards: true,
       show_minutes: true,
+      market_value_entity: "sensor.football_player_marktwert",
+      show_market_value: true,
       photo: "",
       // Direct image sources found on the respective publishers' pages.
       // If no verified portrait is available, the card falls back to config.photo.
@@ -98,6 +102,7 @@ class FootballPlayerGlassCard extends HTMLElement {
       .num{margin-top:3px;font-size:25px;line-height:1.05;font-weight:780;font-variant-numeric:tabular-nums;white-space:nowrap}
       .selectors{display:flex;gap:8px;margin:12px 0 2px;flex-wrap:wrap}
       .selectors select{min-width:0;flex:1;padding:8px 10px;border-radius:11px;color:var(--primary-text-color);background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);font:inherit;font-size:12px;}
+      .market-value{cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}.market-value:focus-visible{outline:2px solid var(--primary-color);outline-offset:3px;border-radius:4px}
       .foot{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:11px;opacity:.72}
       .note{font-size:10px;line-height:1.4;opacity:.62;margin-top:8px}
       .source{font-size:10px;opacity:.48;margin-top:8px}.stat[hidden],[data-stat][hidden]{display:none!important}
@@ -122,7 +127,7 @@ class FootballPlayerGlassCard extends HTMLElement {
           </div>
         </div>
         <div class="selectors"><select data-select="club" aria-label="Verein auswählen"></select><select data-select="season" aria-label="Saison auswählen"></select></div>
-        <div class="foot"><span data-stat="minutes">Spielminuten: <strong data-value="minutes">–</strong></span><span data-value="coverage">Karrieredaten</span></div>
+        <div class="foot"><span data-stat="minutes">Spielminuten: <strong data-value="minutes">–</strong></span><span data-stat="market_value" class="market-value" role="button" tabindex="0" aria-label="Marktwertverlauf öffnen" title="Klicken, um den Marktwertverlauf zu öffnen">Marktwert: <strong data-value="market_value">–</strong></span><span data-value="coverage">Karrieredaten</span></div>
         <div class="note" data-value="note">Assists werden quellenübergreifend geprüft.</div>
         <div class="source" data-value="source">Daten werden geladen</div>
       </div></ha-card>`;
@@ -136,6 +141,20 @@ class FootballPlayerGlassCard extends HTMLElement {
     this.querySelector('[data-select="season"]').addEventListener("change", e => {
       this._selectedSeason = e.target.value; this._updateValues();
     });
+    const marketValueNode = this.querySelector('[data-stat="market_value"]');
+    const openMarketHistory = () => {
+      const entityId = this.config.market_value_entity || "sensor.football_player_marktwert";
+      this.dispatchEvent(new CustomEvent("hass-more-info", {
+        detail: { entityId }, bubbles: true, composed: true
+      }));
+    };
+    marketValueNode?.addEventListener("click", openMarketHistory);
+    marketValueNode?.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openMarketHistory();
+      }
+    });
   }
   _applyVisibility() {
     if (!this.config) return;
@@ -147,7 +166,8 @@ class FootballPlayerGlassCard extends HTMLElement {
       yellow_cards: "show_yellow_cards",
       yellow_red_cards: "show_yellow_red_cards",
       red_cards: "show_red_cards",
-      minutes: "show_minutes"
+      minutes: "show_minutes",
+      market_value: "show_market_value"
     };
     for (const [stat, option] of Object.entries(visibility)) {
       const node = this.querySelector(`[data-stat="${stat}"]`);
@@ -197,6 +217,12 @@ class FootballPlayerGlassCard extends HTMLElement {
     const c = this.config;
     const statsEntity = this._entityValue(c.stats_entity || c.goals_entity);
     const attrs = statsEntity.attrs || {};
+    const marketEntity = this._entityValue(c.market_value_entity || "sensor.football_player_marktwert");
+    const marketNode = this.querySelector('[data-value="market_value"]');
+    if (marketNode) {
+      const rawMarket = marketEntity.missing || ["unknown", "unavailable", "Entität fehlt"].includes(String(marketEntity.value)) ? "–" : String(marketEntity.value);
+      marketNode.textContent = rawMarket === "" ? "–" : rawMarket;
+    }
     const clubs = attrs.career_clubs || [];
     const records = attrs.career_records || [];
     const clubSelect = this.querySelector('[data-select="club"]');
@@ -304,6 +330,7 @@ class FootballPlayerGlassCardEditor extends HTMLElement {
       { name: "yellow_cards_entity", label: "Gelbe Karten – Entität", selector: { entity: {} } },
       { name: "yellow_red_cards_entity", label: "Gelb-Rote Karten – Entität", selector: { entity: {} } },
       { name: "red_cards_entity", label: "Rote Karten – Entität", selector: { entity: {} } },
+      { name: "market_value_entity", label: "Marktwert – Entität", selector: { entity: {} } },
       { name: "show_goals", label: "Tore anzeigen", selector: { boolean: {} } },
       { name: "show_assists", label: "Vorlagen anzeigen", selector: { boolean: {} } },
       { name: "show_matches", label: "Einsätze anzeigen", selector: { boolean: {} } },
@@ -311,7 +338,8 @@ class FootballPlayerGlassCardEditor extends HTMLElement {
       { name: "show_yellow_cards", label: "Gelbe Karten anzeigen", selector: { boolean: {} } },
       { name: "show_yellow_red_cards", label: "Gelb-Rote Karten anzeigen", selector: { boolean: {} } },
       { name: "show_red_cards", label: "Rote Karten anzeigen", selector: { boolean: {} } },
-      { name: "show_minutes", label: "Spielminuten anzeigen", selector: { boolean: {} } }
+      { name: "show_minutes", label: "Spielminuten anzeigen", selector: { boolean: {} } },
+      { name: "show_market_value", label: "Marktwert anzeigen", selector: { boolean: {} } }
     ];
   }
 }

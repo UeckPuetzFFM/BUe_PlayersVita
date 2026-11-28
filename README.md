@@ -60,3 +60,13 @@ Fehlende oder nicht verfügbare Statistikwerte werden in den Zahlenfeldern als G
 
 ### Version 1.7.2
 - Fehlerbehebung: Vereins- und Saison-Dropdowns behalten ihre Bedienbarkeit; unveränderte Auswahlwerte werden bei Home-Assistant-Updates nicht erneut gesetzt.
+
+
+## Version 1.8.0 – Marktwert
+Der aktuelle Marktwert kann über `market_value_entity` eingebunden und im visuellen Editor mit `show_market_value` ein- oder ausgeblendet werden. Standard-Entität: `sensor.football_player_marktwert` (wird von Version 1.6.0 der Football Player Stats-Integration bereitgestellt).
+
+
+## Version 1.8.1 – Marktwertverlauf
+- Die Marktwertanzeige ist anklickbar.
+- Ein Klick oeffnet den Home-Assistant-Mehr-Info-Dialog der konfigurierten Marktwert-Entitaet.
+- Dort kann Home Assistant den gespeicherten Verlauf anzeigen, sofern der Sensor numerische EUR-Werte liefert und Recorder-Verlaufsdaten vorhanden sind.
