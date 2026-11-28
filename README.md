@@ -70,3 +70,22 @@ Der aktuelle Marktwert kann über `market_value_entity` eingebunden und im visue
 - Die Marktwertanzeige ist anklickbar.
 - Ein Klick oeffnet den Home-Assistant-Mehr-Info-Dialog der konfigurierten Marktwert-Entitaet.
 - Dort kann Home Assistant den gespeicherten Verlauf anzeigen, sofern der Sensor numerische EUR-Werte liefert und Recorder-Verlaufsdaten vorhanden sind.
+
+
+## Version 1.8.2
+- Marktwert-Entitaet standardmaessig auf `sensor.marktwert` gesetzt.
+- Numerische EUR-Zustaende werden fuer die Anzeige deutsch formatiert.
+
+
+## Version 1.9.0 – Fünfjahres-Marktwertgraph
+- Klick auf den Marktwert öffnet ein Liquid-Glass-Dialogfenster in der Karte.
+- Ruft die letzten fünf Jahre aus der Home-Assistant-Historie ab.
+- Zeigt je Monat den letzten tatsächlich gespeicherten Wert.
+- Fehlende historische Daten werden nicht erfunden oder interpoliert.
+- Für einen aussagekräftigen Verlauf müssen numerische EUR-Werte im Recorder gespeichert sein.
+
+
+## Version 1.9.1 – Marktwertformat
+- Werte ab 1.000 EUR werden kompakt als `300K €` angezeigt.
+- Werte ab 1.000.000 EUR werden als `1,5 Mio. €` angezeigt.
+- Der Sensorzustand bleibt numerisch, damit die Langzeitstatistik weiterhin funktioniert.
