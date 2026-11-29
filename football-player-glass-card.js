@@ -1,4 +1,4 @@
-/* Football Player Glass Card 2.0.0 – MVP Score integriert */
+/* Football Player Glass Card 2.0.1 – fehlende Sensorwerte als Gedankenstrich */
 class FootballPlayerGlassCard extends HTMLElement {
   static getConfigElement() {
     return document.createElement("football-player-glass-card-editor");
@@ -82,10 +82,16 @@ class FootballPlayerGlassCard extends HTMLElement {
   }
   _entityValue(id) {
     const entity = this._hass?.states?.[id];
-    if (!entity) return { value: "Entität fehlt", missing: true, attrs: {} };
-    if (entity.state === "unknown") return { value: "Lädt …", missing: false, attrs: entity.attributes || {} };
-    if (entity.state === "unavailable") return { value: "Nicht verfügbar", missing: false, attrs: entity.attributes || {} };
-    return { value: entity.state, missing: false, attrs: entity.attributes || {} };
+    if (!entity) return { value: "–", missing: true, attrs: {} };
+    const state = String(entity.state ?? "").trim();
+    // unknown/unavailable sind keine Messwerte. Echte numerische Nullen
+    // bleiben dagegen gültige Werte und werden weiterhin als 0 angezeigt.
+    if (!state || state === "unknown" || state === "unavailable" ||
+        state === "Entität fehlt" || state === "Nicht verfügbar" ||
+        state === "Lädt …") {
+      return { value: "–", missing: true, attrs: entity.attributes || {} };
+    }
+    return { value: state, missing: false, attrs: entity.attributes || {} };
   }
   _build() {
     if (!this.config) return;
@@ -111,7 +117,7 @@ class FootballPlayerGlassCard extends HTMLElement {
       .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
       .stat{min-width:0;padding:7px 8px;border-radius:12px;background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.085)}
       .label{font-size:9px;line-height:1.25;letter-spacing:.45px;opacity:.7}
-      .num{margin-top:3px;font-size:25px;line-height:1.05;font-weight:780;font-variant-numeric:tabular-nums;white-space:nowrap}
+      .num{margin-top:3px;font-size:25px;line-height:1.05;font-weight:780;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
       .selectors{display:flex;gap:8px;margin:12px 0 2px;flex-wrap:wrap}
       .selectors select{min-width:0;flex:1;padding:8px 10px;border-radius:11px;color:var(--primary-text-color);background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);font:inherit;font-size:12px;}
       .mvp-wrap{display:flex;align-items:center;gap:14px;margin:12px 0 4px;padding:12px;border-radius:16px;background:linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.12)}
@@ -346,7 +352,7 @@ class FootballPlayerGlassCard extends HTMLElement {
     const marketEntity = this._entityValue(c.market_value_entity || "sensor.marktwert");
     const marketNode = this.querySelector('[data-value="market_value"]');
     if (marketNode) {
-      const rawMarket = marketEntity.missing || ["unknown", "unavailable", "Entität fehlt"].includes(String(marketEntity.value)) ? "–" : String(marketEntity.value);
+      const rawMarket = marketEntity.missing ? "–" : String(marketEntity.value);
       const numericMarket = Number(rawMarket);
       const displayMarket = rawMarket !== "–" && Number.isFinite(numericMarket)
         ? (numericMarket >= 1000000
@@ -440,7 +446,7 @@ class FootballPlayerGlassCard extends HTMLElement {
         yellow_cards:c.yellow_cards_entity,yellow_red_cards:c.yellow_red_cards_entity,red_cards:c.red_cards_entity,minutes:c.minutes_entity};
       for (const [key,id] of Object.entries(fallback)) {
         const v=this._entityValue(id); const node=this.querySelector(`[data-value="${key}"]`);
-        if (node) node.textContent=v.missing?"–":v.value;
+        if (node) node.textContent = v.missing ? "–" : (key === "minutes" ? `${v.value}′` : v.value);
       }
     }
   }
