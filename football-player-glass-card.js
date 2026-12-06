@@ -1,4 +1,4 @@
-/* Football Player Glass Card 2.0.1 – fehlende Sensorwerte als Gedankenstrich */
+/* Football Player Glass Card 2.1.0 – manuelle Statistik – fehlende Sensorwerte als Gedankenstrich */
 class FootballPlayerGlassCard extends HTMLElement {
   static getConfigElement() {
     return document.createElement("football-player-glass-card-editor");
@@ -135,6 +135,11 @@ class FootballPlayerGlassCard extends HTMLElement {
       .foot{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:11px;opacity:.72}
       .note{font-size:10px;line-height:1.4;opacity:.62;margin-top:8px}
       .source{font-size:10px;opacity:.48;margin-top:8px}.stat[hidden],[data-stat][hidden]{display:none!important}
+      .manual-compare{margin-top:10px;padding:10px 12px;border:1px solid var(--divider-color,rgba(255,255,255,.16));border-radius:15px;background:rgba(127,127,127,.07);backdrop-filter:blur(12px)}
+      .manual-compare[hidden]{display:none!important}.manual-compare-title{font-size:9px;letter-spacing:.11em;opacity:.58;font-weight:750;margin-bottom:8px}
+      .manual-compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.manual-compare-grid>div{display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:baseline}
+      .manual-compare-grid span{font-size:11px;opacity:.72}.manual-compare-grid strong{font-size:17px;font-variant-numeric:tabular-nums}.manual-compare-grid small{font-size:10px;opacity:.62}.manual-compare-grid em{font-size:10px;font-style:normal;text-align:right;opacity:.8}
+      .manual-compare-foot{font-size:9px;opacity:.52;margin-top:7px}
       @media(max-width:360px){.fp{padding:12px}.profile{gap:9px}.portrait{width:88px;height:124px;flex-basis:88px}.portrait .photo,.portrait .placeholder{width:100%;height:100%}.name{font-size:18px}.num{font-size:22px}.stats{gap:6px}.stat{padding:6px}}
       </style><div class="fp">
         <div class="top"><span class="pill">${this._safe(c.competition)}</span><span data-value="season-label">SAISON ${this._safe(c.season)}</span></div>
@@ -164,6 +169,14 @@ class FootballPlayerGlassCard extends HTMLElement {
           <div class="mvp-copy"><div class="mvp-title">Wertvollster Spieler</div><div class="mvp-description" data-value="mvp-description">Teamwertung auf Basis der Leistungsdaten</div><div class="mvp-meta" data-value="mvp-meta">MVP Score · keine Daten</div></div>
         </section>
         <div class="selectors"><select data-select="club" aria-label="Verein auswählen"></select><select data-select="season" aria-label="Saison auswählen"></select></div>
+        <section class="manual-compare" data-value="manual-compare" hidden aria-label="Manueller Statistikvergleich">
+          <div class="manual-compare-title">EIGENE PFLEGE · INTERNETVERGLEICH</div>
+          <div class="manual-compare-grid">
+            <div><span>Tore</span><strong data-value="manual-goals">–</strong><small data-value="external-goals">Internet: –</small><em data-value="goals-difference">–</em></div>
+            <div><span>Vorlagen</span><strong data-value="manual-assists">–</strong><small data-value="external-assists">Internet: –</small><em data-value="assists-difference">–</em></div>
+          </div>
+          <div class="manual-compare-foot" data-value="manual-compare-source">Vergleichsdaten werden geladen</div>
+        </section>
         <div class="foot"><span data-stat="minutes">Spielminuten: <strong data-value="minutes">–</strong></span><span data-stat="market_value" class="market-value" role="button" tabindex="0" aria-label="Marktwertverlauf öffnen" title="Klicken, um den Marktwertverlauf zu öffnen">Marktwert: <strong data-value="market_value">–</strong></span><span data-value="coverage">Karrieredaten</span></div>
         <div class="note" data-value="note">Assists werden quellenübergreifend geprüft.</div>
         <div class="source" data-value="source">Daten werden geladen</div>
@@ -439,6 +452,25 @@ class FootballPlayerGlassCard extends HTMLElement {
     if (note) note.textContent = rows.length ? "Vereins- und Saisonwerte laut Karrieretabelle; fehlende Werte werden nicht als 0 gewertet." : "Für diese Station sind derzeit keine belastbaren Einzelstatistiken verfügbar.";
     const source=this.querySelector('[data-value="source"]');
     if (source) source.textContent = attrs.career_source ? `Datenquelle: ${attrs.career_source}` : "Karriere-Daten werden geladen";
+    const manualPanel = this.querySelector('[data-value="manual-compare"]');
+    const manualSeason = attrs.manual_season || "2026/27";
+    const manualVisible = this._selectedClub === (attrs.club || c.club || "Sportfreunde Siegen") &&
+      (this._selectedSeason === "all" || this._selectedSeason === manualSeason || this._selectedSeason === manualSeason.replace("20", ""));
+    if (manualPanel) {
+      manualPanel.hidden = !manualVisible || attrs.manual_goals === undefined || attrs.manual_assists === undefined;
+      if (!manualPanel.hidden) {
+        const setText=(key,value)=>{const n=this.querySelector(`[data-value="${key}"]`);if(n)n.textContent=value;};
+        setText("manual-goals", attrs.manual_goals);
+        setText("manual-assists", attrs.manual_assists);
+        setText("external-goals", `Internet (${attrs.external_goals_rwe !== undefined && attrs.external_goals_rwe !== null ? "RWE" : "Transfermarkt"}): ${attrs.external_goals_rwe ?? attrs.external_goals_transfermarkt ?? "–"}`);
+        setText("external-assists", `Internet (Mindestwert): ${attrs.external_assists_minimum ?? attrs.external_assists_transfermarkt ?? "–"}`);
+        const gd=attrs.goals_difference_rwe ?? attrs.goals_difference_transfermarkt;
+        const ad=attrs.assists_difference_minimum;
+        setText("goals-difference", gd === undefined || gd === null ? "Keine Vergleichsdaten" : `Differenz: ${gd > 0 ? "+" : ""}${gd}`);
+        setText("assists-difference", ad === undefined || ad === null ? "Keine Vergleichsdaten" : `Differenz: ${ad > 0 ? "+" : ""}${ad}`);
+        setText("manual-compare-source", `Manuelle Pflege · ${manualSeason} · Differenz = eigener Wert minus Internetwert`);
+      }
+    }
     // Keep the live current-season sensor display as a fallback only for the
     // currently selected club when no career-history rows were returned.
     if (!rows.length && this._selectedClub === (c.club || "Sportfreunde Siegen")) {
