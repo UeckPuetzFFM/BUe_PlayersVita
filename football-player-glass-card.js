@@ -7,8 +7,8 @@ class FootballPlayerGlassCard extends HTMLElement {
     return {
       name: "Elias Huth",
       club: "Sportfreunde Siegen",
-      goals_entity: "sensor.football_player_tore_alle_spiele",
-      assists_entity: "sensor.football_player_assists_mindestens",
+      goals_entity: "sensor.tore_alle_spiele",
+      assists_entity: "sensor.assists_mindestens",
       show_goals: true,
       show_assists: true,
       show_matches: true,
@@ -30,14 +30,14 @@ class FootballPlayerGlassCard extends HTMLElement {
     this.config = {
       name: "Elias Huth", club: "Sportfreunde Siegen",
       competition: "Alle Saisonspiele", season: "2026/27",
-      goals_entity: "sensor.football_player_tore_alle_spiele",
-      assists_entity: "sensor.football_player_assists_mindestens",
-      scorer_entity: "sensor.football_player_scorerpunkte_mindestens",
-      matches_entity: "sensor.football_player_einsatze_alle_spiele",
-      minutes_entity: "sensor.football_player_spielminuten_alle_spiele",
-      yellow_cards_entity: "sensor.football_player_gelbe_karten_alle_spiele",
-      red_cards_entity: "sensor.football_player_rote_karten_alle_spiele",
-      yellow_red_cards_entity: "sensor.football_player_gelb_rote_karten_alle_spiele",
+      goals_entity: "sensor.tore_alle_spiele",
+      assists_entity: "sensor.assists_mindestens",
+      scorer_entity: "sensor.scorerpunkte_mindestens",
+      matches_entity: "sensor.einsatze_alle_spiele",
+      minutes_entity: "sensor.spielminuten_alle_spiele",
+      yellow_cards_entity: "sensor.gelbe_karten_alle_spiele",
+      red_cards_entity: "sensor.rote_karten_alle_spiele",
+      yellow_red_cards_entity: "sensor.gelb_rote_karten_alle_spiele",
       stats_entity: config.goals_entity,
       show_goals: true,
       show_assists: true,
@@ -414,20 +414,51 @@ class FootballPlayerGlassCard extends HTMLElement {
         clubSelect.value = this._selectedClub;
       }
     }
-    const selectedRows = records.filter(r=>r.club===this._selectedClub);
-    const seasons = [...new Set(selectedRows.map(r=>r.season))].sort();
+    const selectedRows = records.filter(r=>r.club===this._selectedClub).map(r=>({...r}));
+    const hasCareerRecords = selectedRows.length > 0;
+    const manualSeasonSetting = attrs.manual_season || "2026/27";
+    const normalizeSeason = value => {
+      const text = String(value || "").trim();
+      const match = text.match(/^(\d{2})\/(\d{2})$/);
+      return match ? `20${match[1]}/${match[2]}` : text;
+    };
+    const manualSeasonNormalized = normalizeSeason(manualSeasonSetting);
+    const isManualClub = this._selectedClub === (attrs.club || c.club || "Sportfreunde Siegen");
+    if (isManualClub && attrs.manual_goals !== undefined && attrs.manual_assists !== undefined) {
+      let manualRow = selectedRows.find(r => normalizeSeason(r.season) === manualSeasonNormalized);
+      if (!manualRow) {
+        // Keep the manually maintained season selectable even when the
+        // external career-history table is temporarily empty.
+        manualRow = {
+          season: manualSeasonSetting, club: this._selectedClub,
+          appearances: null, minutes: null, yellow_cards: null,
+          yellow_red_cards: null, red_cards: null,
+          source: "Manuelle Saisonpflege", data_available: true
+        };
+        selectedRows.push(manualRow);
+      }
+      // Manual season totals are the authoritative fallback when Transfermarkt
+      // cannot be read directly. They replace (never add to) the matching row.
+      manualRow.goals = Number(attrs.manual_goals);
+      manualRow.assists = Number(attrs.manual_assists);
+      manualRow.manual_override = true;
+    }
+    const seasons = [...new Set(selectedRows.map(x=>x.season))].sort();
     if (seasonSelect) {
       const signature = JSON.stringify(seasons);
       if (seasonSelect.dataset.signature !== signature) {
         seasonSelect.innerHTML = `<option value="all">Alle Saisons</option>` + seasons.map(x=>`<option value="${this._safe(x)}">${this._safe(x)}</option>`).join("");
         seasonSelect.dataset.signature = signature;
       }
-      if (this._selectedSeason !== "all" && !seasons.includes(this._selectedSeason)) this._selectedSeason="all";
+      const selectedSeasonExists = seasons.some(x => normalizeSeason(x) === normalizeSeason(this._selectedSeason));
+      if (this._selectedSeason !== "all" && !selectedSeasonExists) this._selectedSeason="all";
       if (seasonSelect.value !== this._selectedSeason) {
         seasonSelect.value = this._selectedSeason;
       }
     }
-    let rows = this._selectedSeason === "all" ? selectedRows : selectedRows.filter(r=>r.season===this._selectedSeason);
+    let rows = this._selectedSeason === "all"
+      ? (hasCareerRecords ? selectedRows : [])
+      : selectedRows.filter(r=>normalizeSeason(r.season)===normalizeSeason(this._selectedSeason));
     const sum = key => rows.length ? rows.reduce((a,r)=>a+(Number(r[key])||0),0) : null;
     const chosen = {
       goals:sum("goals"), assists:sum("assists"), matches:sum("appearances"),
@@ -435,16 +466,13 @@ class FootballPlayerGlassCard extends HTMLElement {
       yellow_cards:sum("yellow_cards"), yellow_red_cards:sum("yellow_red_cards"),
       red_cards:sum("red_cards"), minutes:sum("minutes")
     };
-    // For the manually configured current season, prefer Transfermarkt's
-    // all-competitions season total for goals/assists. Manual values stay in
-    // the comparison panel only; they are never added to career-history rows.
+    // If Transfermarkt's direct all-competition total is genuinely available,
+    // it takes precedence for the current manual season. Otherwise the manual
+    // season row above remains the display value; RWE mirror values are shown
+    // only in the comparison panel and are never mislabeled as live TM data.
     const currentManualSeason = attrs.manual_season || "2026/27";
-    const selectedIsManualSeason = this._selectedSeason === currentManualSeason ||
-      this._selectedSeason === currentManualSeason.replace("20", "") ||
-      (this._selectedSeason === "all" && selectedRows.length > 0 && selectedRows.every(r =>
-        r.season === currentManualSeason || r.season === currentManualSeason.replace("20", "")));
-    const isCurrentManualClub = this._selectedClub === (attrs.club || c.club || "Sportfreunde Siegen");
-    if (selectedIsManualSeason && isCurrentManualClub) {
+    const selectedIsManualSeason = normalizeSeason(this._selectedSeason) === normalizeSeason(currentManualSeason);
+    if (selectedIsManualSeason && isManualClub) {
       if (attrs.external_goals_transfermarkt !== undefined && attrs.external_goals_transfermarkt !== null) {
         chosen.goals = Number(attrs.external_goals_transfermarkt);
       }
@@ -465,7 +493,9 @@ class FootballPlayerGlassCard extends HTMLElement {
     const seasonLabel=this.querySelector('[data-value="season-label"]');
     if (seasonLabel) seasonLabel.textContent = this._selectedSeason === "all" ? "ALLE SAISONS" : `SAISON ${this._selectedSeason}`;
     const coverage=this.querySelector('[data-value="coverage"]');
-    if (coverage) coverage.textContent = rows.length ? `${rows.length} Saison${rows.length===1?"":"en"} · ${this._selectedSeason==="all"?"Gesamt":this._selectedSeason}` : "Keine verlässlichen Detaildaten verfügbar";
+    if (coverage) coverage.textContent = rows.length
+      ? `${rows.length} Saison${rows.length===1?"":"en"} · ${this._selectedSeason==="all"?"Gesamt":this._selectedSeason}${rows.some(r=>r.manual_override) ? " · manuelle Saisonwerte berücksichtigt" : ""}`
+      : "Keine verlässlichen Detaildaten verfügbar";
     const note=this.querySelector('[data-value="note"]');
     if (note) note.textContent = rows.length ? "Vereins- und Saisonwerte laut Karrieretabelle; fehlende Werte werden nicht als 0 gewertet." : "Für diese Station sind derzeit keine belastbaren Einzelstatistiken verfügbar.";
     const source=this.querySelector('[data-value="source"]');
@@ -473,8 +503,8 @@ class FootballPlayerGlassCard extends HTMLElement {
       const tmDirect = ["ok_total_row", "ok_season_row"].includes(attrs.transfermarkt_status);
       source.textContent = tmDirect
         ? "Tore/Vorlagen: Transfermarkt-Leistungsdaten (Gesamtzeile) · weitere Karrieredaten: RWE-Portal"
-        : (attrs.transfermarkt_status === "fallback_mirror"
-          ? "Tore/Vorlagen: RWE-Portal · direkter Transfermarkt-Abruf nicht verfügbar; RWE-Spiegelwerte werden nicht als Transfermarkt ausgegeben"
+        : (isManualClub && attrs.manual_goals !== undefined
+          ? "Tore/Vorlagen 2026/27: eigene Saisonpflege · externe Vergleichswerte separat ausgewiesen"
           : (attrs.career_source ? `Datenquelle: ${attrs.career_source}` : "Karriere-Daten werden geladen"));
     }
     const manualPanel = this.querySelector('[data-value="manual-compare"]');
@@ -501,7 +531,7 @@ class FootballPlayerGlassCard extends HTMLElement {
     }
     // Keep the live current-season sensor display as a fallback only for the
     // currently selected club when no career-history rows were returned.
-    if (!rows.length && this._selectedClub === (c.club || "Sportfreunde Siegen")) {
+    if (!rows.length && this._selectedSeason !== "all" && this._selectedClub === (c.club || "Sportfreunde Siegen")) {
       const fallback={goals:c.goals_entity,assists:c.assists_entity,matches:c.matches_entity,scorer:c.scorer_entity,
         yellow_cards:c.yellow_cards_entity,yellow_red_cards:c.yellow_red_cards_entity,red_cards:c.red_cards_entity,minutes:c.minutes_entity};
       for (const [key,id] of Object.entries(fallback)) {
