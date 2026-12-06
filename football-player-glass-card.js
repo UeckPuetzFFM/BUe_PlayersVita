@@ -435,6 +435,24 @@ class FootballPlayerGlassCard extends HTMLElement {
       yellow_cards:sum("yellow_cards"), yellow_red_cards:sum("yellow_red_cards"),
       red_cards:sum("red_cards"), minutes:sum("minutes")
     };
+    // For the manually configured current season, prefer Transfermarkt's
+    // all-competitions season total for goals/assists. Manual values stay in
+    // the comparison panel only; they are never added to career-history rows.
+    const currentManualSeason = attrs.manual_season || "2026/27";
+    const selectedIsManualSeason = this._selectedSeason === currentManualSeason ||
+      this._selectedSeason === currentManualSeason.replace("20", "") ||
+      (this._selectedSeason === "all" && selectedRows.length > 0 && selectedRows.every(r =>
+        r.season === currentManualSeason || r.season === currentManualSeason.replace("20", "")));
+    const isCurrentManualClub = this._selectedClub === (attrs.club || c.club || "Sportfreunde Siegen");
+    if (selectedIsManualSeason && isCurrentManualClub) {
+      if (attrs.external_goals_transfermarkt !== undefined && attrs.external_goals_transfermarkt !== null) {
+        chosen.goals = Number(attrs.external_goals_transfermarkt);
+      }
+      if (attrs.external_assists_transfermarkt !== undefined && attrs.external_assists_transfermarkt !== null) {
+        chosen.assists = Number(attrs.external_assists_transfermarkt);
+      }
+      chosen.scorer = chosen.goals === null || chosen.assists === null ? null : chosen.goals + chosen.assists;
+    }
     const keys = ["goals","assists","matches","scorer","yellow_cards","yellow_red_cards","red_cards","minutes"];
     for (const key of keys) {
       const node=this.querySelector(`[data-value="${key}"]`);
@@ -462,13 +480,13 @@ class FootballPlayerGlassCard extends HTMLElement {
         const setText=(key,value)=>{const n=this.querySelector(`[data-value="${key}"]`);if(n)n.textContent=value;};
         setText("manual-goals", attrs.manual_goals);
         setText("manual-assists", attrs.manual_assists);
-        setText("external-goals", `Internet (${attrs.external_goals_rwe !== undefined && attrs.external_goals_rwe !== null ? "RWE" : "Transfermarkt"}): ${attrs.external_goals_rwe ?? attrs.external_goals_transfermarkt ?? "–"}`);
-        setText("external-assists", `Internet (Mindestwert): ${attrs.external_assists_minimum ?? attrs.external_assists_transfermarkt ?? "–"}`);
-        const gd=attrs.goals_difference_rwe ?? attrs.goals_difference_transfermarkt;
-        const ad=attrs.assists_difference_minimum;
+        setText("external-goals", `Transfermarkt: ${attrs.external_goals_transfermarkt ?? "–"}`);
+        setText("external-assists", `Transfermarkt: ${attrs.external_assists_transfermarkt ?? "–"}`);
+        const gd=attrs.goals_difference_transfermarkt;
+        const ad=attrs.manual_assists !== undefined && attrs.external_assists_transfermarkt !== undefined && attrs.external_assists_transfermarkt !== null ? Number(attrs.manual_assists) - Number(attrs.external_assists_transfermarkt) : null;
         setText("goals-difference", gd === undefined || gd === null ? "Keine Vergleichsdaten" : `Differenz: ${gd > 0 ? "+" : ""}${gd}`);
         setText("assists-difference", ad === undefined || ad === null ? "Keine Vergleichsdaten" : `Differenz: ${ad > 0 ? "+" : ""}${ad}`);
-        setText("manual-compare-source", `Manuelle Pflege · ${manualSeason} · Differenz = eigener Wert minus Internetwert`);
+        setText("manual-compare-source", `Manuelle Pflege · ${manualSeason} · Differenz = eigener Wert minus Transfermarkt-Gesamtwert`);
       }
     }
     // Keep the live current-season sensor display as a fallback only for the
