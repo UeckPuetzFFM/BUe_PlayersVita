@@ -1,0 +1,15 @@
+{
+  "domain": "football_player",
+  "name": "Football Player Stats",
+  "codeowners": [
+    "@YOUR_GITHUB_USERNAME"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/YOUR_GITHUB_USERNAME/ha-football-player-stats",
+  "issue_tracker": "https://github.com/YOUR_GITHUB_USERNAME/ha-football-player-stats/issues",
+  "iot_class": "cloud_polling",
+  "requirements": [
+    "beautifulsoup4>=4.12.3"
+  ],
+  "version": "1.10.1"
+}
