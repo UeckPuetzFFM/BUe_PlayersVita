@@ -469,7 +469,14 @@ class FootballPlayerGlassCard extends HTMLElement {
     const note=this.querySelector('[data-value="note"]');
     if (note) note.textContent = rows.length ? "Vereins- und Saisonwerte laut Karrieretabelle; fehlende Werte werden nicht als 0 gewertet." : "Für diese Station sind derzeit keine belastbaren Einzelstatistiken verfügbar.";
     const source=this.querySelector('[data-value="source"]');
-    if (source) source.textContent = attrs.career_source ? `Datenquelle: ${attrs.career_source}` : "Karriere-Daten werden geladen";
+    if (source) {
+      const tmDirect = ["ok_total_row", "ok_season_row"].includes(attrs.transfermarkt_status);
+      source.textContent = tmDirect
+        ? "Tore/Vorlagen: Transfermarkt-Leistungsdaten (Gesamtzeile) · weitere Karrieredaten: RWE-Portal"
+        : (attrs.transfermarkt_status === "fallback_mirror"
+          ? "Tore/Vorlagen: RWE-Portal · direkter Transfermarkt-Abruf nicht verfügbar; RWE-Spiegelwerte werden nicht als Transfermarkt ausgegeben"
+          : (attrs.career_source ? `Datenquelle: ${attrs.career_source}` : "Karriere-Daten werden geladen"));
+    }
     const manualPanel = this.querySelector('[data-value="manual-compare"]');
     const manualSeason = attrs.manual_season || "2026/27";
     const manualVisible = this._selectedClub === (attrs.club || c.club || "Sportfreunde Siegen") &&
@@ -480,13 +487,16 @@ class FootballPlayerGlassCard extends HTMLElement {
         const setText=(key,value)=>{const n=this.querySelector(`[data-value="${key}"]`);if(n)n.textContent=value;};
         setText("manual-goals", attrs.manual_goals);
         setText("manual-assists", attrs.manual_assists);
-        setText("external-goals", `Transfermarkt: ${attrs.external_goals_transfermarkt ?? "–"}`);
-        setText("external-assists", `Transfermarkt: ${attrs.external_assists_transfermarkt ?? "–"}`);
-        const gd=attrs.goals_difference_transfermarkt;
-        const ad=attrs.manual_assists !== undefined && attrs.external_assists_transfermarkt !== undefined && attrs.external_assists_transfermarkt !== null ? Number(attrs.manual_assists) - Number(attrs.external_assists_transfermarkt) : null;
+        const comparisonSource = attrs.comparison_source || "Internet";
+        const comparisonGoals = attrs.comparison_goals;
+        const comparisonAssists = attrs.comparison_assists;
+        setText("external-goals", `${comparisonSource}: ${comparisonGoals ?? "–"}`);
+        setText("external-assists", `${comparisonSource}: ${comparisonAssists ?? "–"}`);
+        const gd = attrs.goals_difference_comparison;
+        const ad = attrs.assists_difference_comparison;
         setText("goals-difference", gd === undefined || gd === null ? "Keine Vergleichsdaten" : `Differenz: ${gd > 0 ? "+" : ""}${gd}`);
         setText("assists-difference", ad === undefined || ad === null ? "Keine Vergleichsdaten" : `Differenz: ${ad > 0 ? "+" : ""}${ad}`);
-        setText("manual-compare-source", `Manuelle Pflege · ${manualSeason} · Differenz = eigener Wert minus Transfermarkt-Gesamtwert`);
+        setText("manual-compare-source", `Manuelle Pflege · ${manualSeason} · Vergleichsquelle: ${comparisonSource} · Differenz = eigener Wert minus Quellenwert`);
       }
     }
     // Keep the live current-season sensor display as a fallback only for the
