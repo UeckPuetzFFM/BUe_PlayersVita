@@ -1,4 +1,4 @@
-/* Football Player Glass Card 2.1.2 – Pflichtspiele und transparente Quellenprüfung */
+/* Football Player Glass Card 2.1.3 – ein-/ausblendbarer Quellenvergleich */
 class FootballPlayerGlassCard extends HTMLElement {
   static getConfigElement() {
     return document.createElement("football-player-glass-card-editor");
@@ -136,7 +136,7 @@ class FootballPlayerGlassCard extends HTMLElement {
       .note{font-size:10px;line-height:1.4;opacity:.62;margin-top:8px}
       .source{font-size:10px;opacity:.48;margin-top:8px}.stat[hidden],[data-stat][hidden]{display:none!important}
       .manual-compare{margin-top:10px;padding:10px 12px;border:1px solid var(--divider-color,rgba(255,255,255,.16));border-radius:15px;background:rgba(127,127,127,.07);backdrop-filter:blur(12px)}
-      .manual-compare[hidden]{display:none!important}.manual-compare-title{font-size:9px;letter-spacing:.11em;opacity:.58;font-weight:750;margin-bottom:8px}
+      .manual-compare[hidden]{display:none!important}.manual-compare-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.manual-compare-title{font-size:9px;letter-spacing:.11em;opacity:.58;font-weight:750}.manual-compare-toggle{border:1px solid var(--divider-color,rgba(255,255,255,.2));border-radius:999px;padding:4px 9px;background:rgba(127,127,127,.10);color:var(--primary-text-color);font:inherit;font-size:10px;font-weight:650;cursor:pointer;white-space:nowrap}.manual-compare-toggle:hover{background:rgba(127,127,127,.2)}.manual-compare-content[hidden]{display:none!important}
       .manual-compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.manual-compare-grid>div{display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:baseline}
       .manual-compare-grid span{font-size:11px;opacity:.72}.manual-compare-grid strong{font-size:17px;font-variant-numeric:tabular-nums}.manual-compare-grid small{font-size:10px;opacity:.62}.manual-compare-grid em{font-size:10px;font-style:normal;text-align:right;opacity:.8}
       .manual-compare-foot{font-size:9px;opacity:.52;margin-top:7px}
@@ -173,7 +173,8 @@ class FootballPlayerGlassCard extends HTMLElement {
         </section>
         <div class="selectors"><select data-select="club" aria-label="Verein auswählen"></select><select data-select="season" aria-label="Saison auswählen"></select></div>
         <section class="manual-compare" data-value="manual-compare" hidden aria-label="Manueller Statistikvergleich">
-          <div class="manual-compare-title">EIGENE PFLEGE · INTERNETVERGLEICH</div>
+          <div class="manual-compare-head"><div class="manual-compare-title">EIGENE PFLEGE · INTERNETVERGLEICH</div><button class="manual-compare-toggle" type="button" data-action="toggle-manual-compare" aria-expanded="true">Vergleich ausblenden</button></div>
+          <div class="manual-compare-content" data-value="manual-compare-content">
           <div class="manual-compare-grid">
             <div><span>Tore</span><strong data-value="manual-goals">–</strong><small data-value="external-goals">Internet: –</small><em data-value="goals-difference">–</em></div>
             <div><span>Vorlagen</span><strong data-value="manual-assists">–</strong><small data-value="external-assists">Internet: –</small><em data-value="assists-difference">–</em></div>
@@ -183,12 +184,21 @@ class FootballPlayerGlassCard extends HTMLElement {
             <div><span>RWE Karrieretabelle</span><strong data-value="rwe-career-check">–</strong></div>
           </div>
           <div class="manual-compare-foot" data-value="manual-compare-source">Vergleichsdaten werden geladen</div>
+          </div>
         </section>
         <div class="foot"><span data-stat="minutes">Spielminuten: <strong data-value="minutes">–</strong></span><span data-stat="market_value" class="market-value" role="button" tabindex="0" aria-label="Marktwertverlauf öffnen" title="Klicken, um den Marktwertverlauf zu öffnen">Marktwert: <strong data-value="market_value">–</strong></span><span data-value="coverage">Karrieredaten</span></div>
         <div class="note" data-value="note">Assists werden quellenübergreifend geprüft.</div>
         <div class="source" data-value="source">Daten werden geladen</div>
       </div></ha-card>`;
     this._built = true;
+    const compareToggle = this.querySelector('[data-action="toggle-manual-compare"]');
+    const compareContent = this.querySelector('[data-value="manual-compare-content"]');
+    compareToggle?.addEventListener("click", () => {
+      const willHide = !compareContent.hidden;
+      compareContent.hidden = willHide;
+      compareToggle.textContent = willHide ? "Vergleich einblenden" : "Vergleich ausblenden";
+      compareToggle.setAttribute("aria-expanded", String(!willHide));
+    });
     this._applyVisibility();
     this._selectedClub = c.club || "Sportfreunde Siegen";
     this._selectedSeason = c.season || "2026/27";
