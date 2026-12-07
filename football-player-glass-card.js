@@ -1,4 +1,4 @@
-/* Football Player Glass Card 2.1.0 – manuelle Statistik – fehlende Sensorwerte als Gedankenstrich */
+/* Football Player Glass Card 2.1.1 – Pflichtspiele und transparente Quellenprüfung */
 class FootballPlayerGlassCard extends HTMLElement {
   static getConfigElement() {
     return document.createElement("football-player-glass-card-editor");
@@ -140,6 +140,9 @@ class FootballPlayerGlassCard extends HTMLElement {
       .manual-compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.manual-compare-grid>div{display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:baseline}
       .manual-compare-grid span{font-size:11px;opacity:.72}.manual-compare-grid strong{font-size:17px;font-variant-numeric:tabular-nums}.manual-compare-grid small{font-size:10px;opacity:.62}.manual-compare-grid em{font-size:10px;font-style:normal;text-align:right;opacity:.8}
       .manual-compare-foot{font-size:9px;opacity:.52;margin-top:7px}
+      .rwe-check{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px;padding-top:8px;border-top:1px solid var(--divider-color,rgba(255,255,255,.13))}
+      .rwe-check>div{min-width:0;display:flex;justify-content:space-between;gap:5px;font-size:10px;opacity:.78}
+      .rwe-check strong{font-variant-numeric:tabular-nums;white-space:nowrap}
       @media(max-width:360px){.fp{padding:12px}.profile{gap:9px}.portrait{width:88px;height:124px;flex-basis:88px}.portrait .photo,.portrait .placeholder{width:100%;height:100%}.name{font-size:18px}.num{font-size:22px}.stats{gap:6px}.stat{padding:6px}}
       </style><div class="fp">
         <div class="top"><span class="pill">${this._safe(c.competition)}</span><span data-value="season-label">SAISON ${this._safe(c.season)}</span></div>
@@ -174,6 +177,10 @@ class FootballPlayerGlassCard extends HTMLElement {
           <div class="manual-compare-grid">
             <div><span>Tore</span><strong data-value="manual-goals">–</strong><small data-value="external-goals">Internet: –</small><em data-value="goals-difference">–</em></div>
             <div><span>Vorlagen</span><strong data-value="manual-assists">–</strong><small data-value="external-assists">Internet: –</small><em data-value="assists-difference">–</em></div>
+          </div>
+          <div class="rwe-check" aria-label="Zusätzliche RWE-Gegenprüfung">
+            <div><span>RWE Statistikseite</span><strong data-value="rwe-stats-check">–</strong></div>
+            <div><span>RWE Karrieretabelle</span><strong data-value="rwe-career-check">–</strong></div>
           </div>
           <div class="manual-compare-foot" data-value="manual-compare-source">Vergleichsdaten werden geladen</div>
         </section>
@@ -425,23 +432,32 @@ class FootballPlayerGlassCard extends HTMLElement {
     const manualSeasonNormalized = normalizeSeason(manualSeasonSetting);
     const isManualClub = this._selectedClub === (attrs.club || c.club || "Sportfreunde Siegen");
     if (isManualClub && attrs.manual_goals !== undefined && attrs.manual_assists !== undefined) {
-      let manualRow = selectedRows.find(r => normalizeSeason(r.season) === manualSeasonNormalized);
-      if (!manualRow) {
-        // Keep the manually maintained season selectable even when the
-        // external career-history table is temporarily empty.
-        manualRow = {
-          season: manualSeasonSetting, club: this._selectedClub,
-          appearances: null, minutes: null, yellow_cards: null,
-          yellow_red_cards: null, red_cards: null,
-          source: "Manuelle Saisonpflege", data_available: true
-        };
-        selectedRows.push(manualRow);
-      }
-      // Manual season totals are the authoritative fallback when Transfermarkt
-      // cannot be read directly. They replace (never add to) the matching row.
-      manualRow.goals = Number(attrs.manual_goals);
-      manualRow.assists = Number(attrs.manual_assists);
-      manualRow.manual_override = true;
+      // Collapse duplicate RWE career rows for the current club/season before
+      // presenting or summing career totals. The supplied RWE export contains
+      // two 26/27 rows for Sportfreunde Siegen (19 + 2 appearances); leaving
+      // both rows separate would double-count the season when "Alle Saisons"
+      // is selected.
+      const currentRows = selectedRows.filter(r => normalizeSeason(r.season) === manualSeasonNormalized);
+      const aggregate = key => {
+        const values = currentRows.map(r => r[key]).filter(v => v !== null && v !== undefined && Number.isFinite(Number(v)));
+        return values.length ? values.reduce((sum, value) => sum + Number(value), 0) : null;
+      };
+      const collapsed = {
+        season: manualSeasonSetting, club: this._selectedClub,
+        appearances: aggregate("appearances"), minutes: aggregate("minutes"),
+        yellow_cards: aggregate("yellow_cards"), yellow_red_cards: aggregate("yellow_red_cards"),
+        red_cards: aggregate("red_cards"),
+        source: currentRows.length ? "RWE-Karrieretabelle · Saisonzeilen zusammengeführt" : "Manuelle Saisonpflege",
+        data_available: true, manual_override: true
+      };
+      // Transfermarkt is the current-season source when available; manual
+      // totals are only the fallback. Never add the two sources together.
+      collapsed.goals = attrs.external_goals_transfermarkt !== null && attrs.external_goals_transfermarkt !== undefined
+        ? Number(attrs.external_goals_transfermarkt) : Number(attrs.manual_goals);
+      collapsed.assists = attrs.external_assists_transfermarkt !== null && attrs.external_assists_transfermarkt !== undefined
+        ? Number(attrs.external_assists_transfermarkt) : Number(attrs.manual_assists);
+      const otherRows = selectedRows.filter(r => normalizeSeason(r.season) !== manualSeasonNormalized);
+      selectedRows.splice(0, selectedRows.length, ...otherRows, collapsed);
     }
     const seasons = [...new Set(selectedRows.map(x=>x.season))].sort();
     if (seasonSelect) {
@@ -500,9 +516,9 @@ class FootballPlayerGlassCard extends HTMLElement {
     if (note) note.textContent = rows.length ? "Vereins- und Saisonwerte laut Karrieretabelle; fehlende Werte werden nicht als 0 gewertet." : "Für diese Station sind derzeit keine belastbaren Einzelstatistiken verfügbar.";
     const source=this.querySelector('[data-value="source"]');
     if (source) {
-      const tmDirect = ["ok_total_row", "ok_season_row"].includes(attrs.transfermarkt_status);
+      const tmDirect = ["ok_total_row", "ok_season_row", "ok_competition_sum"].includes(attrs.transfermarkt_status);
       source.textContent = tmDirect
-        ? "Tore/Vorlagen: Transfermarkt-Leistungsdaten (Gesamtzeile) · weitere Karrieredaten: RWE-Portal"
+        ? "Pflichtspiele (Liga + Pokal): Transfermarkt REST API · RWE separat als Gegenprüfung"
         : (isManualClub && attrs.manual_goals !== undefined
           ? "Tore/Vorlagen 2026/27: eigene Saisonpflege · externe Vergleichswerte separat ausgewiesen"
           : (attrs.career_source ? `Datenquelle: ${attrs.career_source}` : "Karriere-Daten werden geladen"));
@@ -526,7 +542,13 @@ class FootballPlayerGlassCard extends HTMLElement {
         const ad = attrs.assists_difference_comparison;
         setText("goals-difference", gd === undefined || gd === null ? "Keine Vergleichsdaten" : `Differenz: ${gd > 0 ? "+" : ""}${gd}`);
         setText("assists-difference", ad === undefined || ad === null ? "Keine Vergleichsdaten" : `Differenz: ${ad > 0 ? "+" : ""}${ad}`);
-        setText("manual-compare-source", `Manuelle Pflege · ${manualSeason} · Vergleichsquelle: ${comparisonSource} · Differenz = eigener Wert minus Quellenwert`);
+        const rweStatsGoals = attrs.external_goals_rwe;
+        const rweStatsAssists = attrs.external_assists_rwe;
+        const rweCareerGoals = attrs.rwe_career_season_goals;
+        const rweCareerAssists = attrs.rwe_career_season_assists;
+        setText("rwe-stats-check", `${rweStatsGoals ?? "–"} T · ${rweStatsAssists ?? "–"} V`);
+        setText("rwe-career-check", `${rweCareerGoals ?? "–"} T · ${rweCareerAssists ?? "–"} V`);
+        setText("manual-compare-source", `Pflichtspiele: Liga und Pokal · Manuelle Pflege ${manualSeason} · ${comparisonSource} ist führend. RWE-Quellen werden getrennt als Gegenprüfung angezeigt.`);
       }
     }
     // Keep the live current-season sensor display as a fallback only for the
