@@ -1,4 +1,4 @@
-/* Football Player Glass Card 2.1.1 – Pflichtspiele und transparente Quellenprüfung */
+/* Football Player Glass Card 2.1.2 – Pflichtspiele und transparente Quellenprüfung */
 class FootballPlayerGlassCard extends HTMLElement {
   static getConfigElement() {
     return document.createElement("football-player-glass-card-editor");
@@ -191,9 +191,9 @@ class FootballPlayerGlassCard extends HTMLElement {
     this._built = true;
     this._applyVisibility();
     this._selectedClub = c.club || "Sportfreunde Siegen";
-    this._selectedSeason = "all";
+    this._selectedSeason = c.season || "2026/27";
     this.querySelector('[data-select="club"]').addEventListener("change", e => {
-      this._selectedClub = e.target.value; this._selectedSeason = "all"; this._updateValues();
+      this._selectedClub = e.target.value; this._selectedSeason = c.season || "2026/27"; this._updateValues();
     });
     this.querySelector('[data-select="season"]').addEventListener("change", e => {
       this._selectedSeason = e.target.value; this._updateValues();
@@ -467,7 +467,10 @@ class FootballPlayerGlassCard extends HTMLElement {
         seasonSelect.dataset.signature = signature;
       }
       const selectedSeasonExists = seasons.some(x => normalizeSeason(x) === normalizeSeason(this._selectedSeason));
-      if (this._selectedSeason !== "all" && !selectedSeasonExists) this._selectedSeason="all";
+      if (this._selectedSeason !== "all" && !selectedSeasonExists) {
+        const preferredSeason = seasons.find(x => normalizeSeason(x) === manualSeasonNormalized);
+        this._selectedSeason = preferredSeason || "all";
+      }
       if (seasonSelect.value !== this._selectedSeason) {
         seasonSelect.value = this._selectedSeason;
       }
