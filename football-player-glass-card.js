@@ -130,7 +130,7 @@ class FootballPlayerGlassCard extends HTMLElement {
       .mv-panel{width:min(720px,100%);max-height:88vh;overflow:auto;border-radius:24px;padding:20px;color:var(--primary-text-color);background:var(--card-background-color,rgba(35,35,35,.96));border:1px solid var(--divider-color,rgba(255,255,255,.2));box-shadow:0 20px 70px rgba(0,0,0,.4);backdrop-filter:blur(22px)}
       .mv-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.mv-title{font-size:19px;font-weight:750}.mv-current{font-size:28px;font-weight:800;margin:8px 0 2px;font-variant-numeric:tabular-nums}.mv-sub{font-size:12px;opacity:.65}
       .mv-close{border:0;border-radius:50%;width:36px;height:36px;font-size:23px;color:inherit;background:rgba(127,127,127,.16);cursor:pointer}
-      .mv-chart{width:100%;height:auto;display:block;margin-top:18px;overflow:visible}.mv-empty{padding:24px 12px;text-align:center;opacity:.72;line-height:1.5}.mv-legend{font-size:11px;opacity:.6;margin-top:8px}
+      .mv-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 4px}.mv-metric{min-width:0;padding:12px;border:1px solid var(--divider-color,rgba(255,255,255,.16));border-radius:14px;background:rgba(127,127,127,.09)}.mv-metric span{display:block;font-size:11px;opacity:.68;margin-bottom:5px}.mv-metric strong{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.mv-chart{width:100%;height:auto;display:block;margin-top:18px;overflow:visible}.mv-empty{padding:24px 12px;text-align:center;opacity:.72;line-height:1.5}.mv-legend{font-size:11px;opacity:.6;margin-top:8px}@media(max-width:520px){.mv-metrics{grid-template-columns:1fr}.mv-metric{padding:9px}}
       .mv-axis{font-size:10px;fill:var(--secondary-text-color,#999)}
       .foot{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:11px;opacity:.72}
       .note{font-size:10px;line-height:1.4;opacity:.62;margin-top:8px}
@@ -173,8 +173,8 @@ class FootballPlayerGlassCard extends HTMLElement {
         </section>
         <div class="selectors"><select data-select="club" aria-label="Verein auswählen"></select><select data-select="season" aria-label="Saison auswählen"></select></div>
         <section class="manual-compare" data-value="manual-compare" hidden aria-label="Manueller Statistikvergleich">
-          <div class="manual-compare-head"><div class="manual-compare-title">EIGENE PFLEGE · INTERNETVERGLEICH</div><button class="manual-compare-toggle" type="button" data-action="toggle-manual-compare" aria-expanded="true">Vergleich ausblenden</button></div>
-          <div class="manual-compare-content" data-value="manual-compare-content">
+          <div class="manual-compare-head"><div class="manual-compare-title">EIGENE PFLEGE · INTERNETVERGLEICH</div><button class="manual-compare-toggle" type="button" data-action="toggle-manual-compare" aria-expanded="false">Vergleich einblenden</button></div>
+          <div class="manual-compare-content" data-value="manual-compare-content" hidden>
           <div class="manual-compare-grid">
             <div><span>Tore</span><strong data-value="manual-goals">–</strong><small data-value="external-goals">Internet: –</small><em data-value="goals-difference">–</em></div>
             <div><span>Vorlagen</span><strong data-value="manual-assists">–</strong><small data-value="external-assists">Internet: –</small><em data-value="assists-difference">–</em></div>
@@ -246,13 +246,23 @@ class FootballPlayerGlassCard extends HTMLElement {
     this.appendChild(overlay);
 
     const currentEntity = this._hass.states?.[entityId];
-    const currentValue = Number(currentEntity?.state);
+    const statsEntity = this._hass.states?.[this.config.stats_entity || this.config.goals_entity];
+    const currentAttrs = currentEntity?.attributes || {};
+    const statsAttrs = statsEntity?.attributes || {};
+    const separateState = currentEntity?.state;
+    const currentRaw = separateState !== undefined && separateState !== null &&
+      !["unknown", "unavailable", ""].includes(String(separateState))
+      ? separateState
+      : (currentAttrs.market_value ?? statsAttrs.market_value);
+    const currentValue = Number(currentRaw);
     overlay.querySelector(".mv-current").textContent =
       Number.isFinite(currentValue) ? `${fmt.format(currentValue)} €` : "Kein aktueller Wert";
 
     try {
       let sourcePoints = [];
-      const embeddedHistory = currentEntity?.attributes?.market_value_history;
+      const embeddedHistory = Array.isArray(currentAttrs.market_value_history) && currentAttrs.market_value_history.length
+        ? currentAttrs.market_value_history
+        : statsAttrs.market_value_history;
       if (Array.isArray(embeddedHistory) && embeddedHistory.length) {
         sourcePoints = embeddedHistory.map(item => ({
           date: new Date(`${item.date}T12:00:00`),
@@ -263,7 +273,7 @@ class FootballPlayerGlassCard extends HTMLElement {
           type: "history/history_during_period",
           start_time: start.toISOString(),
           end_time: now.toISOString(),
-          entity_ids: [entityId],
+          entity_ids: [currentEntity ? entityId : (this.config.stats_entity || this.config.goals_entity)],
           minimal_response: true,
           significant_changes_only: false,
           no_attributes: true
@@ -295,8 +305,18 @@ class FootballPlayerGlassCard extends HTMLElement {
         content.innerHTML = `<div class="mv-empty">Für einen Verlauf über fünf Jahre sind noch nicht genügend gespeicherte Messpunkte vorhanden.<br><br>Aktuell liegen ${points.length} verwertbare Messpunkte vor. Neue Marktwertänderungen werden künftig ergänzt; ältere Werte erscheinen nur, wenn Home Assistant sie bereits gespeichert hat.</div>`;
         return;
       }
+      const vals=points.map(p=>p.value);
+      const highest=Math.max(...vals), lowest=Math.min(...vals);
+      const previous=points.length>1 ? points[points.length-2].value : null;
+      const latest=points[points.length-1].value;
+      const delta=previous===null ? null : latest-previous;
+      const deltaText=delta===null ? "Noch kein Vergleich" : `${delta>0?"+":""}${fmt.format(delta)} €`;
+      const metrics=document.createElement("div");
+      metrics.className="mv-metrics";
+      metrics.innerHTML=`<div class="mv-metric"><span>Höchster Wert</span><strong>${fmt.format(highest)} €</strong></div><div class="mv-metric"><span>Niedrigster Wert</span><strong>${fmt.format(lowest)} €</strong></div><div class="mv-metric"><span>Veränderung zum vorherigen Eintrag</span><strong>${this._safe(deltaText)}</strong></div>`;
+      content.before(metrics);
       const W=640,H=280,L=58,R=18,T=18,B=38;
-      const vals=points.map(p=>p.value), min=Math.min(...vals), max=Math.max(...vals);
+      const min=lowest, max=highest;
       const spread=Math.max(1,max-min), pad=spread*.12;
       const lo=Math.max(0,min-pad), hi=max+pad;
       const x=i=>L+(i/(points.length-1))*(W-L-R);
@@ -311,7 +331,7 @@ class FootballPlayerGlassCard extends HTMLElement {
         return `<text class="mv-axis" x="${px}" y="${H-10}" text-anchor="middle">${d.getFullYear()}</text>`;
       }).join("");
       const circles=points.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.value)}" r="3.2" fill="var(--accent-color,var(--primary-color))"><title>${p.date.toLocaleDateString("de-DE",{month:"long",year:"numeric"})}: ${fmt.format(p.value)} €</title></circle>`).join("");
-      content.innerHTML=`<svg class="mv-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Monatlicher Marktwertverlauf der letzten fünf Jahre">${grid}<polyline points="${poly}" fill="none" stroke="var(--accent-color,var(--primary-color))" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${circles}${labels}</svg><div class="mv-sub">${points.length} monatliche Messpunkte · erster gespeicherter Wert: ${first.toLocaleDateString("de-DE",{month:"short",year:"numeric"})} · letzter: ${last.toLocaleDateString("de-DE",{month:"short",year:"numeric"})}</div>`;
+      content.innerHTML=`<svg class="mv-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Marktwertverlauf der letzten fünf Jahre">${grid}<polyline points="${poly}" fill="none" stroke="var(--accent-color,var(--primary-color))" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${circles}${labels}</svg><div class="mv-sub">${points.length} tatsächliche Messpunkte · erster Eintrag: ${first.toLocaleDateString("de-DE",{month:"short",year:"numeric"})} · letzter Eintrag: ${last.toLocaleDateString("de-DE",{month:"short",year:"numeric"})}</div>`;
     } catch (error) {
       overlay.querySelector(".mv-content").innerHTML =
         `<div class="mv-empty">Der Verlauf konnte nicht geladen werden.<br>${this._safe(error?.message || "Home Assistant hat die Historienabfrage abgelehnt.")}</div>`;
@@ -379,18 +399,22 @@ class FootballPlayerGlassCard extends HTMLElement {
     const c = this.config;
     const statsEntity = this._entityValue(c.stats_entity || c.goals_entity);
     const attrs = statsEntity.attrs || {};
-    const marketEntity = this._entityValue(c.market_value_entity || "sensor.marktwert");
+    const configuredMarketEntity = this._entityValue(c.market_value_entity || "sensor.marktwert");
+    const marketFromStats = attrs.market_value;
+    const useConfiguredMarket = !configuredMarketEntity.missing && configuredMarketEntity.value !== "unknown" && configuredMarketEntity.value !== "unavailable";
+    const marketRawValue = useConfiguredMarket ? configuredMarketEntity.value : marketFromStats;
+    const marketAttrs = useConfiguredMarket ? (configuredMarketEntity.attrs || {}) : attrs;
     const marketNode = this.querySelector('[data-value="market_value"]');
     if (marketNode) {
-      const rawMarket = marketEntity.missing ? "–" : String(marketEntity.value);
+      const rawMarket = marketRawValue === undefined || marketRawValue === null ? "–" : String(marketRawValue);
       const numericMarket = Number(rawMarket);
-      const displayMarket = rawMarket !== "–" && Number.isFinite(numericMarket)
+      const displayMarket = marketAttrs.market_value_display || (rawMarket !== "–" && Number.isFinite(numericMarket)
         ? (numericMarket >= 1000000
             ? new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 }).format(numericMarket / 1000000) + " Mio. €"
             : numericMarket >= 1000
-              ? new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }).format(numericMarket / 1000) + "K €"
+              ? new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }).format(numericMarket / 1000) + " Tsd. €"
               : new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }).format(numericMarket) + " €")
-        : (marketEntity.attrs?.market_value_display || rawMarket);
+        : rawMarket);
       marketNode.textContent = displayMarket === "" ? "–" : displayMarket;
     }
     const mvpSection = this.querySelector('[data-stat="mvp_score"]');
