@@ -157,6 +157,8 @@ class FootballPlayerGlassCard extends HTMLElement {
               <div class="stat" data-stat="assists"><div class="label">🅰 VORLAGEN*</div><div class="num" data-value="assists">–</div></div>
               <div class="stat" data-stat="matches"><div class="label">EINSÄTZE</div><div class="num" data-value="matches">–</div></div>
               <div class="stat" data-stat="scorer"><div class="label">SCORERPUNKTE*</div><div class="num" data-value="scorer">–</div></div>
+              <div class="stat" data-stat="elf_of_week_total"><div class="label">⭐ ELF DER WOCHE · KARRIERE</div><div class="num" data-value="elf_of_week_total">–</div></div>
+              <div class="stat" data-stat="elf_of_week_season"><div class="label">⭐ ELF DER WOCHE · SAISON</div><div class="num" data-value="elf_of_week_season">–</div></div>
               <div class="stat" data-stat="yellow_cards"><div class="label">🟨 GELBE KARTEN</div><div class="num" data-value="yellow_cards">–</div></div>
               <div class="stat" data-stat="yellow_red_cards"><div class="label">🟨🟥 GELB-ROTE KARTEN</div><div class="num" data-value="yellow_red_cards">–</div></div>
               <div class="stat" data-stat="red_cards"><div class="label">🟥 ROTE KARTEN</div><div class="num" data-value="red_cards">–</div></div>
@@ -344,6 +346,8 @@ class FootballPlayerGlassCard extends HTMLElement {
       assists: "show_assists",
       matches: "show_matches",
       scorer: "show_scorer",
+      elf_of_week_total: "show_elf_of_the_week",
+      elf_of_week_season: "show_elf_of_the_week",
       yellow_cards: "show_yellow_cards",
       yellow_red_cards: "show_yellow_red_cards",
       red_cards: "show_red_cards",
@@ -417,6 +421,12 @@ class FootballPlayerGlassCard extends HTMLElement {
         : rawMarket);
       marketNode.textContent = displayMarket === "" ? "–" : displayMarket;
     }
+    const elfCareerEntity = this._entityValue(c.elf_of_week_entity || "sensor.elf_der_woche");
+    const elfSeasonEntity = this._entityValue(c.elf_of_week_season_entity || "sensor.elf_der_woche_saison");
+    const elfCareerNode = this.querySelector('[data-value="elf_of_week_total"]');
+    const elfSeasonNode = this.querySelector('[data-value="elf_of_week_season"]');
+    if (elfCareerNode) elfCareerNode.textContent = elfCareerEntity.missing ? "–" : elfCareerEntity.value;
+    if (elfSeasonNode) elfSeasonNode.textContent = elfSeasonEntity.missing ? "–" : elfSeasonEntity.value;
     const mvpSection = this.querySelector('[data-stat="mvp_score"]');
     const mvpEntityId = c.mvp_entity || "";
     const mvpEntity = mvpEntityId ? this._entityValue(mvpEntityId) : { missing: true, value: "–", attrs: {} };
@@ -642,6 +652,8 @@ class FootballPlayerGlassCardEditor extends HTMLElement {
       { name: "red_cards_entity", label: "Rote Karten – Entität", selector: { entity: {} } },
       { name: "market_value_entity", label: "Marktwert – Entität", selector: { entity: {} } },
       { name: "mvp_entity", label: "MVP Score – Entität (0–100)", selector: { entity: {} } },
+      { name: "elf_of_week_entity", label: "Elf der Woche – Karriere", selector: { entity: {} } },
+      { name: "elf_of_week_season_entity", label: "Elf der Woche – Saison", selector: { entity: {} } },
       { name: "show_goals", label: "Tore anzeigen", selector: { boolean: {} } },
       { name: "show_assists", label: "Vorlagen anzeigen", selector: { boolean: {} } },
       { name: "show_matches", label: "Einsätze anzeigen", selector: { boolean: {} } },
@@ -651,7 +663,8 @@ class FootballPlayerGlassCardEditor extends HTMLElement {
       { name: "show_red_cards", label: "Rote Karten anzeigen", selector: { boolean: {} } },
       { name: "show_minutes", label: "Spielminuten anzeigen", selector: { boolean: {} } },
       { name: "show_market_value", label: "Marktwert anzeigen", selector: { boolean: {} } },
-      { name: "show_mvp_score", label: "MVP Score anzeigen", selector: { boolean: {} } }
+      { name: "show_mvp_score", label: "MVP Score anzeigen", selector: { boolean: {} } },
+      { name: "show_elf_of_the_week", label: "Elf der Woche anzeigen", selector: { boolean: {} } }
     ];
   }
 }
