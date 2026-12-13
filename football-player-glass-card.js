@@ -484,12 +484,13 @@ class FootballPlayerGlassCard extends HTMLElement {
         source: currentRows.length ? "RWE-Karrieretabelle · Saisonzeilen zusammengeführt" : "Manuelle Saisonpflege",
         data_available: true, manual_override: true
       };
-      // Transfermarkt is the current-season source when available; manual
-      // totals are only the fallback. Never add the two sources together.
-      collapsed.goals = attrs.external_goals_transfermarkt !== null && attrs.external_goals_transfermarkt !== undefined
-        ? Number(attrs.external_goals_transfermarkt) : Number(attrs.manual_goals);
-      collapsed.assists = attrs.external_assists_transfermarkt !== null && attrs.external_assists_transfermarkt !== undefined
-        ? Number(attrs.external_assists_transfermarkt) : Number(attrs.manual_assists);
+      // Use the highest verified value from the source comparison for the
+      // current season. Fall back to the manually maintained value only when
+      // no external comparison value is available.
+      collapsed.goals = attrs.comparison_goals !== null && attrs.comparison_goals !== undefined
+        ? Number(attrs.comparison_goals) : Number(attrs.manual_goals);
+      collapsed.assists = attrs.comparison_assists !== null && attrs.comparison_assists !== undefined
+        ? Number(attrs.comparison_assists) : Number(attrs.manual_assists);
       const otherRows = selectedRows.filter(r => normalizeSeason(r.season) !== manualSeasonNormalized);
       selectedRows.splice(0, selectedRows.length, ...otherRows, collapsed);
     }
@@ -519,18 +520,18 @@ class FootballPlayerGlassCard extends HTMLElement {
       yellow_cards:sum("yellow_cards"), yellow_red_cards:sum("yellow_red_cards"),
       red_cards:sum("red_cards"), minutes:sum("minutes")
     };
-    // If Transfermarkt's direct all-competition total is genuinely available,
-    // it takes precedence for the current manual season. Otherwise the manual
-    // season row above remains the display value; RWE mirror values are shown
-    // only in the comparison panel and are never mislabeled as live TM data.
+    // For the current manually maintained season, display the highest
+    // verified comparison value (max across available providers), not just
+    // Transfermarkt. Keep the manual value as fallback if no provider reports
+    // a value. The comparison panel and headline stats now share one value.
     const currentManualSeason = attrs.manual_season || "2026/27";
     const selectedIsManualSeason = normalizeSeason(this._selectedSeason) === normalizeSeason(currentManualSeason);
     if (selectedIsManualSeason && isManualClub) {
-      if (attrs.external_goals_transfermarkt !== undefined && attrs.external_goals_transfermarkt !== null) {
-        chosen.goals = Number(attrs.external_goals_transfermarkt);
+      if (attrs.comparison_goals !== undefined && attrs.comparison_goals !== null) {
+        chosen.goals = Number(attrs.comparison_goals);
       }
-      if (attrs.external_assists_transfermarkt !== undefined && attrs.external_assists_transfermarkt !== null) {
-        chosen.assists = Number(attrs.external_assists_transfermarkt);
+      if (attrs.comparison_assists !== undefined && attrs.comparison_assists !== null) {
+        chosen.assists = Number(attrs.comparison_assists);
       }
       chosen.scorer = chosen.goals === null || chosen.assists === null ? null : chosen.goals + chosen.assists;
     }
