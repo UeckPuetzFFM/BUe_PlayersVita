@@ -17,7 +17,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Older entries may have empty data after an earlier migration.
     rwe_url = entry.data.get("url") or RWE_STATS_URL
     interval = entry.options.get("interval", DEFAULT_INTERVAL_MINUTES)
-    source_rwe = False  # RWE is no longer an independently selectable statistics source.
     source_dfb = entry.options.get("source_dfb", True)
     source_transfermarkt = entry.options.get("source_transfermarkt", True)
     source_fupa = entry.options.get("source_fupa", True)
@@ -26,7 +25,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass,
         rwe_url,
         timedelta(minutes=interval),
-        pause_rwe=True,
+        pause_rwe=False,
         source_dfb=source_dfb,
         source_transfermarkt=source_transfermarkt,
         source_fupa=source_fupa,
