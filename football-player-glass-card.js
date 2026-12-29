@@ -544,6 +544,18 @@ class FootballPlayerGlassCard extends HTMLElement {
         chosen.assists = Number(attrs.comparison_assists);
       }
       chosen.scorer = chosen.goals === null || chosen.assists === null ? null : chosen.goals + chosen.assists;
+
+      // For the current season, use the explicitly configured live sensors
+      // for appearances and minutes. Career-history rows may not contain
+      // Transfermarkt values, even when the dedicated sensors do.
+      const liveMatches = this._entityValue(c.matches_entity);
+      const liveMinutes = this._entityValue(c.minutes_entity);
+      if (!liveMatches.missing && Number.isFinite(Number(liveMatches.value))) {
+        chosen.matches = Number(liveMatches.value);
+      }
+      if (!liveMinutes.missing && Number.isFinite(Number(liveMinutes.value))) {
+        chosen.minutes = Number(liveMinutes.value);
+      }
     }
     const keys = ["goals","assists","matches","scorer","yellow_cards","yellow_red_cards","red_cards","minutes"];
     for (const key of keys) {
