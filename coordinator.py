@@ -681,17 +681,50 @@ class FootballPlayerCoordinator(DataUpdateCoordinator):
         return await self._async_update_with_rwe()
 
     async def _async_update_without_rwe(self):
-        """Fetch only independent providers; never contact the RWE portal."""
+        """Use independent goal/assist sources while retaining legacy non-scoring data."""
         now = datetime.now(ZoneInfo("Europe/Berlin")).isoformat()
         result = {
             "goals": None, "appearances": None, "minutes": None,
             "yellow_cards": None, "yellow_red_cards": None, "red_cards": None,
-            "rwe_assists": None, "rwe_status": "paused",
-            "rwe_error": "RWE-Abfragen sind vorübergehend deaktiviert (HTTP-502-Schutz).",
+            "rwe_assists": None, "rwe_status": "scoring_source_excluded",
             "career_records": [], "career_clubs": CAREER_CLUBS,
-            "career_status": "paused", "career_source": "RWE-Portal (pausiert)",
-            "market_value_history": [], "market_value_status": "independent_sources_only",
+            "career_status": "not_requested", "career_source": "",
+            "market_value_history": [], "market_value_status": "unavailable",
         }
+
+        # RWE is deliberately NOT used for goals or assists. Its season page is
+        # still used for appearances/minutes/cards, which have no equivalent
+        # all-competition source in the currently configured providers.
+        rwe_base = {}
+        try:
+            rwe_html = await self._get_text(self.rwe_url)
+            rwe_base = parse_rwe_season(rwe_html)
+            result.update({k: rwe_base.get(k) for k in
+                           ("appearances", "minutes", "yellow_cards", "yellow_red_cards", "red_cards")})
+            result.update({"rwe_status": "ok_non_scoring_stats", "rwe_checked_at": now})
+        except Exception as rwe_err:
+            result.update({"rwe_status": "unavailable", "rwe_error": str(rwe_err)})
+
+        # Keep the dated market-value graph independent of the Transfermarkt API.
+        try:
+            market_html = await self._get_text(RWE_PROFILE_URL)
+            history = parse_market_value_history(market_html, "Transfermarkt-Marktwertverlauf")
+            if history:
+                latest = history[-1]
+                result.update({
+                    "market_value": latest["value"],
+                    "market_value_display": f"{latest['value'] // 1000} Tsd. €",
+                    "market_value_source": latest.get("source", "Transfermarkt-Marktwertverlauf"),
+                    "market_value_checked_at": now,
+                    "market_value_history": history,
+                    "market_value_status": "ok",
+                })
+            else:
+                parsed_market = parse_market_value(market_html, "Transfermarkt-Marktwertverlauf")
+                result.update(parsed_market)
+                result["market_value_status"] = "ok" if parsed_market.get("market_value") is not None else "no_value_found"
+        except Exception as market_err:
+            result["market_value_error"] = str(market_err)
 
         provider_values, provider_errors = {}, {}
         fupa_data = {"fupa_status": "disabled", "fupa_source": "FuPa", "fupa_source_url": FUPA_PLAYER_URL}
@@ -702,8 +735,7 @@ class FootballPlayerCoordinator(DataUpdateCoordinator):
                 fupa_data = parse_fupa_season(fupa_html)
             except Exception as fupa_err:
                 fupa_data["fupa_error"] = str(fupa_err)
-        for key, url in (("sportde", SPORTDE_ASSISTS_URL),
-                         ("fussballeuropa", FUSSBALLEUROPA_ASSISTS_URL)):
+        for key, url in (("sportde", SPORTDE_ASSISTS_URL), ("fussballeuropa", FUSSBALLEUROPA_ASSISTS_URL)):
             try:
                 html = await self._get_text(url)
                 value = parse_assist_rank(html, key)
@@ -725,83 +757,55 @@ class FootballPlayerCoordinator(DataUpdateCoordinator):
                             "dfb_source": "DFB-Datencenter", "dfb_source_url": DFB_PLAYER_URL,
                             "dfb_checked_at": now}
 
-        tm_data = {"transfermarkt_status": "disabled", "transfermarkt_source": "Transfermarkt", "transfermarkt_source_url": TRANSFERMARKT_PROFILE_URL}
+        tm_data = {"transfermarkt_status": "disabled", "transfermarkt_source": "Transfermarkt",
+                   "transfermarkt_source_url": TRANSFERMARKT_PROFILE_URL}
         if self.source_transfermarkt:
             try:
                 tm_data = await self._get_transfermarkt_stats()
-                # Market value remains a separate optional profile-page read;
-                # failure here must not invalidate successfully retrieved stats.
-                try:
-                    tm_html = await self._get_text(TRANSFERMARKT_PROFILE_URL)
-                    tm_data.update(parse_market_value(tm_html, "Transfermarkt"))
-                except Exception as market_err:
-                    tm_data["market_value_error"] = str(market_err)
             except Exception as tm_err:
-                tm_data = {
-                    "transfermarkt_status": "error",
-                    "transfermarkt_error": f"{type(tm_err).__name__}: {tm_err}",
-                    "transfermarkt_direct_error": f"{type(tm_err).__name__}: {tm_err}",
-                    "transfermarkt_checked_at": datetime.now(ZoneInfo("Europe/Berlin")).isoformat(),
-                    "transfermarkt_sdk_version": "5.0.0",
-                    "transfermarkt_api_response_keys": [],
-                    "transfermarkt_source": "Transfermarkt – Abruf fehlgeschlagen",
-                    "transfermarkt_source_url": TRANSFERMARKT_PROFILE_URL,
-                }
+                # A temporary API outage must not erase values from other providers.
+                tm_data = {"transfermarkt_status": "error", "transfermarkt_error": str(tm_err),
+                           "transfermarkt_source": "Transfermarkt – derzeit nicht erreichbar",
+                           "transfermarkt_source_url": TRANSFERMARKT_PROFILE_URL}
 
+        def highest(values):
+            valid = {name: value for name, value in values.items() if isinstance(value, (int, float))}
+            return (max(valid.values()) if valid else None), valid
+
+        goal_value, goal_values = highest({"Transfermarkt": tm_data.get("transfermarkt_goals"),
+                                           "FuPa (Liga)": fupa_data.get("fupa_goals")})
+        assist_value, assist_values = highest({"Transfermarkt": tm_data.get("transfermarkt_assists"),
+                                               "Sport.de": provider_values.get("sportde"),
+                                               "Fussballeuropa": provider_values.get("fussballeuropa"),
+                                               "FuPa (Liga)": fupa_data.get("fupa_assists")})
+
+        # RWE supplies the all-competition appearance total; DFB/FuPa are
+        # retained as separate league-only checks, never added to it.
         result.update(dfb_data)
         result.update(tm_data)
         result.update(fupa_data)
-
-        def highest(values):
-            valid = {name: value for name, value in values.items() if value is not None}
-            return (max(valid.values()) if valid else None), valid
-
-        goal_value, goal_values = highest({
-            "Transfermarkt": tm_data.get("transfermarkt_goals"),
-            "FuPa (Liga)": fupa_data.get("fupa_goals"),
-        })
-        assist_value, assist_values = highest({
-            "Transfermarkt": tm_data.get("transfermarkt_assists"),
-            "Sport.de": provider_values.get("sportde"),
-            "Fussballeuropa": provider_values.get("fussballeuropa"),
-            "FuPa (Liga)": fupa_data.get("fupa_assists"),
-        })
-        appearance_value, appearance_values = highest({
-            "Transfermarkt": tm_data.get("transfermarkt_appearances"),
-            "DFB (Liga)": dfb_data.get("dfb_appearances"),
-            "FuPa (Liga)": fupa_data.get("fupa_appearances"),
-        })
-        yellow_value, yellow_values = highest({
-            "Transfermarkt": tm_data.get("transfermarkt_yellow_cards"),
-            "DFB (Liga)": dfb_data.get("dfb_yellow_cards"),
-        })
-        yellow_red_value, yellow_red_values = highest({
-            "Transfermarkt": tm_data.get("transfermarkt_second_yellow_cards"),
-            "DFB (Liga)": dfb_data.get("dfb_yellow_red_cards"),
-        })
-        red_value, red_values = highest({
-            "Transfermarkt": tm_data.get("transfermarkt_red_cards"),
-            "DFB (Liga)": dfb_data.get("dfb_red_cards"),
-        })
         result.update({
             "goals": goal_value, "goals_source_values": goal_values,
             "assists": assist_value, "assist_source_values": assist_values,
-            "appearances": appearance_value, "appearances_source_values": appearance_values,
-            "yellow_cards": yellow_value, "yellow_cards_source_values": yellow_values,
-            "yellow_red_cards": yellow_red_value, "yellow_red_cards_source_values": yellow_red_values,
-            "red_cards": red_value, "red_cards_source_values": red_values,
-            "goals_source_errors": {"fupa": fupa_data.get("fupa_error")} if fupa_data.get("fupa_error") else {},
+            "assists_is_minimum": False,
+            "assists_coverage": "Höchster belegter Quellenwert; keine Addition.",
             "primary_source": max(goal_values, key=goal_values.get) if goal_values else "Keine Quelle verfügbar",
-            "assists_is_minimum": True,
-            "assists_coverage": "Höchster belegter Quellenwert; Quellen können unterschiedliche Wettbewerbsumfänge haben. Keine Addition.",
-            "assist_sources": [name for name, value in assist_values.items() if value > 0],
+            "assist_sources": list(assist_values),
             "assist_source_errors": {**provider_errors, **({"fupa": fupa_data.get("fupa_error")} if fupa_data.get("fupa_error") else {})},
             "scorer_points_minimum": goal_value + assist_value if goal_value is not None and assist_value is not None else None,
             "season": SEASON,
-            "scope": "Höchster belegter Wert je Statistik; FuPa/DFB teilweise Liga-only. Keine Addition unterschiedlicher Quellen.",
-            "rwe_paused": True,
+            "scope": "RWE nur für Einsätze/Minuten/Karten; Tore und Assists = höchster belegter Wert aus Transfermarkt/FuPa/Assistquellen. Keine Addition.",
+            "rwe_paused": False,
             "last_updated": now,
         })
+
+        # Preserve last successful values during temporary upstream outages.
+        previous = self.data or {}
+        for key in ("appearances", "minutes", "market_value", "market_value_display",
+                    "market_value_source", "market_value_checked_at", "market_value_history"):
+            if result.get(key) in (None, [], "") and previous.get(key) not in (None, [], ""):
+                result[key] = previous[key]
+                result[f"{key}_retained"] = True
         return result
 
     async def _async_update_with_rwe(self):

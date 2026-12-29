@@ -17,6 +17,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Older entries may have empty data after an earlier migration.
     rwe_url = entry.data.get("url") or RWE_STATS_URL
     interval = entry.options.get("interval", DEFAULT_INTERVAL_MINUTES)
+    source_rwe = entry.options.get("source_rwe", True)
     source_dfb = entry.options.get("source_dfb", True)
     source_transfermarkt = entry.options.get("source_transfermarkt", True)
     source_fupa = entry.options.get("source_fupa", True)
@@ -25,7 +26,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass,
         rwe_url,
         timedelta(minutes=interval),
-        pause_rwe=False,
+        pause_rwe=not source_rwe,
         source_dfb=source_dfb,
         source_transfermarkt=source_transfermarkt,
         source_fupa=source_fupa,
@@ -58,7 +59,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     options.setdefault("interval", DEFAULT_INTERVAL_MINUTES)
     # Version 1.9.2: explicitly reactivate RWE for existing installations.
     # The user can disable it again later in the integration options.
-    options["source_rwe"] = False
+    options["source_rwe"] = True
     options.setdefault("source_dfb", True)
     options.setdefault("source_transfermarkt", True)
     options.setdefault("source_fupa", True)

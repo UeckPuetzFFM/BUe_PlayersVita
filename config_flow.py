@@ -4,7 +4,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from .const import (DOMAIN, PLAYER_NAME, RWE_STATS_URL, DEFAULT_INTERVAL_MINUTES,
-    MIN_INTERVAL_MINUTES, MAX_INTERVAL_MINUTES,
+    MIN_INTERVAL_MINUTES, MAX_INTERVAL_MINUTES, DEFAULT_SOURCE_RWE,
     DEFAULT_SOURCE_DFB, DEFAULT_SOURCE_TRANSFERMARKT, DEFAULT_SOURCE_FUPA)
 
 class FootballPlayerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -27,7 +27,7 @@ class FootballPlayerOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         if user_input is not None:
-            if not any(user_input.get(k, False) for k in ("source_dfb", "source_transfermarkt", "source_fupa")):
+            if not any(user_input.get(k, False) for k in ("source_rwe", "source_dfb", "source_transfermarkt", "source_fupa")):
                 return self.async_show_form(step_id="init", data_schema=self._schema(), errors={"base": "one_source_required"})
             user_input["manual_season"] = user_input.get("manual_season", "2026/27").strip()
             user_input["manual_club"] = user_input.get("manual_club", "Sportfreunde Siegen").strip()
@@ -42,6 +42,7 @@ class FootballPlayerOptionsFlow(config_entries.OptionsFlow):
         opts = self._entry.options
         return vol.Schema({
             vol.Optional("interval", default=opts.get("interval", DEFAULT_INTERVAL_MINUTES)): vol.All(vol.Coerce(int), vol.Range(min=MIN_INTERVAL_MINUTES, max=MAX_INTERVAL_MINUTES)),
+            vol.Optional("source_rwe", default=opts.get("source_rwe", DEFAULT_SOURCE_RWE)): bool,
             vol.Optional("source_dfb", default=opts.get("source_dfb", DEFAULT_SOURCE_DFB)): bool,
             vol.Optional("source_transfermarkt", default=opts.get("source_transfermarkt", DEFAULT_SOURCE_TRANSFERMARKT)): bool,
             vol.Optional("source_fupa", default=opts.get("source_fupa", DEFAULT_SOURCE_FUPA)): bool,
